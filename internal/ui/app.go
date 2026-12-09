@@ -20,6 +20,7 @@ import (
 	"github.com/lobehub/lobe-mygo/pkg/overlay"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 
+	"github.com/wxccs/totem/assets"
 	"github.com/wxccs/totem/internal/crypto"
 	"github.com/wxccs/totem/internal/i18n"
 	"github.com/wxccs/totem/internal/logging"
@@ -216,6 +217,11 @@ func Run(cfg Config) error {
 			Content:   myui.View(app.view),
 		})
 		app.window = window
+		if icon := assets.AppIcon(); len(icon) > 0 {
+			if err := window.SetIcon(icon); err != nil {
+				log.Warn("applying the window icon failed", "error", err)
+			}
+		}
 		app.hotkeys = platformhotkey.NewManager()
 		window.SetAlwaysOnTop(app.settings.AlwaysOnTop)
 		app.trackWindowSize(window)

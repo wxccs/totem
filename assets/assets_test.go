@@ -78,3 +78,17 @@ func TestHiResLogo(t *testing.T) {
 		t.Errorf("hi-res logo size = %v", img.Bounds())
 	}
 }
+
+func TestAppIconIsDecodable(t *testing.T) {
+	data := AppIcon()
+	if len(data) == 0 {
+		t.Fatal("app icon is missing")
+	}
+	img, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		t.Fatalf("app icon is not a PNG: %v", err)
+	}
+	if img.Bounds().Dx() < 64 || img.Bounds().Dy() < 64 {
+		t.Errorf("app icon is too small for a title bar: %v", img.Bounds())
+	}
+}

@@ -17,6 +17,17 @@ func TrayIcon() []byte {
 	return data
 }
 
+// AppIcon returns the application logo PNG bytes used as the window and
+// taskbar icon. A plain go build embeds no Windows icon resource, so the
+// window sets this icon explicitly at startup.
+func AppIcon() []byte {
+	data, err := FS.ReadFile("icons/totem-logo.png")
+	if err != nil {
+		return nil
+	}
+	return data
+}
+
 // Font returns the bytes of a bundled font file, such as
 // "JetBrainsMono-Regular.ttf" or "SourceHanSansSC-Regular.otf".
 func Font(name string) []byte {
