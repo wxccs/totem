@@ -463,7 +463,7 @@ func (a *App) viewTopBar(c *myui.Context) {
 				Placeholder: i18n.T("search.placeholder"),
 				ShortKey:    "mod+f",
 				Size:        theme.Middle,
-			}).Width(320)
+			}).Width(searchBarWidth)
 			a.model.SetQuery(a.query)
 
 			myui.Spacer(c)

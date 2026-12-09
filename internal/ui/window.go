@@ -14,6 +14,9 @@ const (
 	minWindowHeight = 480
 	// defaultWindowHeight is the height of a first launch.
 	defaultWindowHeight = 640
+	// searchBarWidth keeps the fixed-width search field from pushing the
+	// About and Settings actions past the right edge at minWindowWidth.
+	searchBarWidth = 260
 )
 
 // initialWindowPosition returns the saved top-left corner, or nil to center
