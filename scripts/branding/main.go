@@ -4,6 +4,7 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"image"
 	"image/color"
@@ -45,17 +46,101 @@ func run() error {
 	if err := writeLogo("assets/icons/totem-logo.png", 512, shapeRounded); err != nil {
 		return err
 	}
+	if err := writeLogo("assets/icons/totem-logo-1024.png", 1024, shapeRounded); err != nil {
+		return err
+	}
 	if err := writeLogo("assets/icons/presets/totem.png", 256, shapeCircle); err != nil {
 		return err
 	}
 	if err := writeLogo("assets/icons/tray.png", 32, shapeNone); err != nil {
 		return err
 	}
+	if err := writeICO("assets/icons/totem.ico", []int{16, 32, 48, 64, 128, 256}); err != nil {
+		return err
+	}
 	return nil
 }
 
-// writeLogo renders the mark at size with the given background shape.
+// writeICO writes a Windows icon with PNG-compressed entries.
+func writeICO(path string, sizes []int) error {
+	var images [][]byte
+	for _, size := range sizes {
+		var buffer bytes.Buffer
+		if err := png.Encode(&buffer, render(size, shapeRounded)); err != nil {
+			return err
+		}
+		images = append(images, buffer.Bytes())
+	}
+
+	var out bytes.Buffer
+	// ICONDIR.
+	writeUint16(&out, 0)
+	writeUint16(&out, 1)
+	writeUint16(&out, uint16(len(images)))
+	offset := 6 + 16*len(images)
+	for index, data := range images {
+		size := sizes[index]
+		dimension := byte(size)
+		if size >= 256 {
+			dimension = 0
+		}
+		out.WriteByte(dimension) // width
+		out.WriteByte(dimension) // height
+		out.WriteByte(0)         // palette count
+		out.WriteByte(0)         // reserved
+		writeUint16(&out, 1)     // color planes
+		writeUint16(&out, 32)    // bits per pixel
+		writeUint32(&out, uint32(len(data)))
+		writeUint32(&out, uint32(offset))
+		offset += len(data)
+	}
+	for _, data := range images {
+		out.Write(data)
+	}
+
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(path, out.Bytes(), 0o644); err != nil {
+		return fmt.Errorf("writing %s: %w", path, err)
+	}
+	fmt.Println("wrote", path)
+	return nil
+}
+
+// writeUint16 appends a little-endian uint16.
+func writeUint16(w *bytes.Buffer, v uint16) {
+	w.WriteByte(byte(v))
+	w.WriteByte(byte(v >> 8))
+}
+
+// writeUint32 appends a little-endian uint32.
+func writeUint32(w *bytes.Buffer, v uint32) {
+	w.WriteByte(byte(v))
+	w.WriteByte(byte(v >> 8))
+	w.WriteByte(byte(v >> 16))
+	w.WriteByte(byte(v >> 24))
+}
+
+// writeLogo renders the mark at size and writes it as a PNG.
 func writeLogo(path string, size int, shape backgroundShape) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	file, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = file.Close() }()
+	if err := png.Encode(file, render(size, shape)); err != nil {
+		return fmt.Errorf("writing %s: %w", path, err)
+	}
+	fmt.Println("wrote", path)
+	return nil
+}
+
+// render draws the mark at size with the given background shape.
+func render(size int, shape backgroundShape) *image.NRGBA {
 	canvas := image.NewNRGBA(image.Rect(0, 0, size, size))
 	s := float64(size)
 
@@ -86,20 +171,7 @@ func writeLogo(path string, size int, shape backgroundShape) error {
 			})
 		}
 	}
-
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	file, err := os.Create(path)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = file.Close() }()
-	if err := png.Encode(file, canvas); err != nil {
-		return fmt.Errorf("writing %s: %w", path, err)
-	}
-	fmt.Println("wrote", path)
-	return nil
+	return canvas
 }
 
 // sample returns the color at normalized coordinates.

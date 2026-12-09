@@ -24,3 +24,6 @@ __pycache__/
 
 # Stray root binary from go build
 /totem
+
+# Generated Windows resources
+*.syso

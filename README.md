@@ -58,6 +58,22 @@ After cloning, run `scripts/bootstrap.sh` once. It enables mandatory commit
 signing (`git config commit.gpgsign true`) and checks that `user.signingkey`
 is configured. All commits must be GPG-signed; CI rejects unsigned commits.
 
+## Releases
+
+Pushing a `vX.Y.Z` tag publishes a GitHub release built by
+[`.github/workflows/release.yml`](.github/workflows/release.yml):
+
+| Asset | Contents |
+|---|---|
+| `Totem-X.Y.Z-linux-amd64.tar.gz` | `totem` binary, `LICENSE`, `README.md` |
+| `Totem-X.Y.Z-darwin-arm64.zip` | `Totem.app` bundle (ad-hoc signed, not notarized) |
+| `Totem-X.Y.Z-windows-amd64.zip` | `totem.exe` with the Totem icon embedded, `LICENSE`, `README.md` |
+
+The Windows executable is built for the GUI subsystem, so it opens without
+a terminal window; CLI subcommands produce no console output there. The
+macOS app is ad-hoc signed only: if Gatekeeper blocks the first launch,
+right-click `Totem.app` and choose Open.
+
 ## Repository owner note
 
 The Go module path is `github.com/wxccs/totem`, where `wxccs` is a placeholder
