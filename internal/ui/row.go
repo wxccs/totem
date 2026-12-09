@@ -26,6 +26,7 @@ func (a *App) viewRow(c *myui.Context, auth *vault.Authenticator) {
 func (a *App) viewRowWithHandle(c *myui.Context, auth *vault.Authenticator, handle func()) {
 	tk := theme.TokensOf(c)
 	row := myui.Row(c).Key(auth.ID).
+		FillWidth().Clip().
 		PaddingX(12).PaddingY(10).Gap(12).AlignItems(myui.Center).
 		Radius(tk.BorderRadius).Border(1, tk.Border)
 
@@ -111,7 +112,8 @@ func (a *App) viewRowName(c *myui.Context, auth *vault.Authenticator) {
 			return
 		}
 	}
-	display.Text(c, auth.Name, display.TextProps{Strong: true, Rows: 1})
+	display.Text(c, auth.Name, display.TextProps{Strong: true, Rows: 1}).
+		Shrink(1).Tooltip(auth.Name)
 }
 
 // rowMenu builds the type-trimmed context menu.
