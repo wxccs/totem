@@ -71,6 +71,21 @@ the allow-list as the final gate.
   actions/setup-go v7.1.0, golangci-lint-action v9.3.0, golangci-lint
   v2.15.0, go-licenses v2.0.1. These were the latest available releases
   when pinned and should be refreshed together.
+- **2026-12-09 — GUI framework licenses.** MyGo
+  (`github.com/egoist/mygo`) and Lobe MyGo
+  (`github.com/lobehub/lobe-mygo`) are both MIT, verified through the
+  GitHub API before introducing them, satisfying the section 5 gate.
+- **2026-12-09 — go-text/typesetting dual license.** MyGo's text stack
+  depends on `github.com/go-text/typesetting`, whose LICENSE grants
+  "Unlicense OR BSD-3-Clause". The project elects BSD-3-Clause, which is
+  on the allow-list; because go-licenses reports only "Unlicense",
+  `scripts/license-exceptions.txt` records this per-module choice. The
+  global allow-list is unchanged.
+- **2026-12-09 — Native UI QA.** The app builds and ran on macOS;
+  screen capture is blocked by the environment's screen-recording
+  permissions, so rendering is additionally verified by MyGo's headless
+  `Tester` tests (rows, search, grouped sections, live codes).
+  Windows/Linux manual QA remains pending on the user's hardware.
 - **2026-12-09 — Vault keyring scope.** The vault format supports
   `keySource=keyring` and raw 32-byte-key sealing, but the platform
   keyring wiring (zalando/go-keyring) lands with the M4 platform

@@ -1,0 +1,5 @@
+# Modules whose LICENSE offers several options where go-licenses reports a
+# non-allow-listed name. The second column is the allow-listed license this
+# project elects to use. Keep this list minimal and justified in
+# docs/specs/decisions.md.
+github.com/go-text/typesetting BSD-3-Clause
