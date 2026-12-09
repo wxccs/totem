@@ -71,6 +71,11 @@ the allow-list as the final gate.
   actions/setup-go v7.1.0, golangci-lint-action v9.3.0, golangci-lint
   v2.15.0, go-licenses v2.0.1. These were the latest available releases
   when pinned and should be refreshed together.
+- **2026-12-09 — RFC 6238 vector count.** The master prompt asks for
+  "8 timestamps × 3 algorithms", but RFC 6238 Appendix B defines six
+  timestamps (59, 1111111109, 1111111111, 1234567890, 2000000000,
+  20000000000). The implementation pins all six official timestamps for
+  SHA-1, SHA-256 and SHA-512; the prompt's count is an overcount.
 - **2026-12-09 — Repository object format.** The GitHub repository
   `wxccs/totem` uses the SHA-256 object format, so the local repository
   was re-initialized with `git init --object-format=sha256`. CI must use

@@ -1,0 +1,366 @@
+{
+  "cases": [
+    {
+      "expected": "PV9M4",
+      "name": "steam-59000-+0",
+      "secret_b64": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
+      "server_time_diff_ms": 0,
+      "type": "steam",
+      "unix_ms": 59000
+    },
+    {
+      "expected": "B26KJ",
+      "name": "steam-59000-+15000",
+      "secret_b64": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
+      "server_time_diff_ms": 15000,
+      "type": "steam",
+      "unix_ms": 59000
+    },
+    {
+      "expected": "5H85C",
+      "name": "steam-59000-+60000",
+      "secret_b64": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
+      "server_time_diff_ms": 60000,
+      "type": "steam",
+      "unix_ms": 59000
+    },
+    {
+      "expected": "PY4YB",
+      "name": "steam-1111111109000-+0",
+      "secret_b64": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
+      "server_time_diff_ms": 0,
+      "type": "steam",
+      "unix_ms": 1111111109000
+    },
+    {
+      "expected": "5PP3V",
+      "name": "steam-1111111109000-+15000",
+      "secret_b64": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
+      "server_time_diff_ms": 15000,
+      "type": "steam",
+      "unix_ms": 1111111109000
+    },
+    {
+      "expected": "7CBCY",
+      "name": "steam-1111111109000-+60000",
+      "secret_b64": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
+      "server_time_diff_ms": 60000,
+      "type": "steam",
+      "unix_ms": 1111111109000
+    },
+    {
+      "expected": "VHHQY",
+      "name": "steam-1234567890000-+0",
+      "secret_b64": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
+      "server_time_diff_ms": 0,
+      "type": "steam",
+      "unix_ms": 1234567890000
+    },
+    {
+      "expected": "VHHQY",
+      "name": "steam-1234567890000-+15000",
+      "secret_b64": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
+      "server_time_diff_ms": 15000,
+      "type": "steam",
+      "unix_ms": 1234567890000
+    },
+    {
+      "expected": "MRWG8",
+      "name": "steam-1234567890000-+60000",
+      "secret_b64": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
+      "server_time_diff_ms": 60000,
+      "type": "steam",
+      "unix_ms": 1234567890000
+    },
+    {
+      "expected": "9N776",
+      "name": "steam-2000000000000-+0",
+      "secret_b64": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
+      "server_time_diff_ms": 0,
+      "type": "steam",
+      "unix_ms": 2000000000000
+    },
+    {
+      "expected": "FN7H7",
+      "name": "steam-2000000000000-+15000",
+      "secret_b64": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
+      "server_time_diff_ms": 15000,
+      "type": "steam",
+      "unix_ms": 2000000000000
+    },
+    {
+      "expected": "PBDG4",
+      "name": "steam-2000000000000-+60000",
+      "secret_b64": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
+      "server_time_diff_ms": 60000,
+      "type": "steam",
+      "unix_ms": 2000000000000
+    },
+    {
+      "expected": "R5BQ4",
+      "name": "steam-1767225600000-+0",
+      "secret_b64": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
+      "server_time_diff_ms": 0,
+      "type": "steam",
+      "unix_ms": 1767225600000
+    },
+    {
+      "expected": "R5BQ4",
+      "name": "steam-1767225600000-+15000",
+      "secret_b64": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
+      "server_time_diff_ms": 15000,
+      "type": "steam",
+      "unix_ms": 1767225600000
+    },
+    {
+      "expected": "WFPFX",
+      "name": "steam-1767225600000-+60000",
+      "secret_b64": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
+      "server_time_diff_ms": 60000,
+      "type": "steam",
+      "unix_ms": 1767225600000
+    },
+    {
+      "expected": "94287082",
+      "name": "battlenet-59000-+0",
+      "secret_b64": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
+      "server_time_diff_ms": 0,
+      "type": "battlenet",
+      "unix_ms": 59000
+    },
+    {
+      "expected": "37359152",
+      "name": "battlenet-59000-+15000",
+      "secret_b64": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
+      "server_time_diff_ms": 15000,
+      "type": "battlenet",
+      "unix_ms": 59000
+    },
+    {
+      "expected": "26969429",
+      "name": "battlenet-59000-+60000",
+      "secret_b64": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
+      "server_time_diff_ms": 60000,
+      "type": "battlenet",
+      "unix_ms": 59000
+    },
+    {
+      "expected": "07081804",
+      "name": "battlenet-1111111109000-+0",
+      "secret_b64": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
+      "server_time_diff_ms": 0,
+      "type": "battlenet",
+      "unix_ms": 1111111109000
+    },
+    {
+      "expected": "14050471",
+      "name": "battlenet-1111111109000-+15000",
+      "secret_b64": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
+      "server_time_diff_ms": 15000,
+      "type": "battlenet",
+      "unix_ms": 1111111109000
+    },
+    {
+      "expected": "44266759",
+      "name": "battlenet-1111111109000-+60000",
+      "secret_b64": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
+      "server_time_diff_ms": 60000,
+      "type": "battlenet",
+      "unix_ms": 1111111109000
+    },
+    {
+      "expected": "89005924",
+      "name": "battlenet-1234567890000-+0",
+      "secret_b64": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
+      "server_time_diff_ms": 0,
+      "type": "battlenet",
+      "unix_ms": 1234567890000
+    },
+    {
+      "expected": "89005924",
+      "name": "battlenet-1234567890000-+15000",
+      "secret_b64": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
+      "server_time_diff_ms": 15000,
+      "type": "battlenet",
+      "unix_ms": 1234567890000
+    },
+    {
+      "expected": "76240500",
+      "name": "battlenet-1234567890000-+60000",
+      "secret_b64": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
+      "server_time_diff_ms": 60000,
+      "type": "battlenet",
+      "unix_ms": 1234567890000
+    },
+    {
+      "expected": "69279037",
+      "name": "battlenet-2000000000000-+0",
+      "secret_b64": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
+      "server_time_diff_ms": 0,
+      "type": "battlenet",
+      "unix_ms": 2000000000000
+    },
+    {
+      "expected": "91637009",
+      "name": "battlenet-2000000000000-+15000",
+      "secret_b64": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
+      "server_time_diff_ms": 15000,
+      "type": "battlenet",
+      "unix_ms": 2000000000000
+    },
+    {
+      "expected": "80353674",
+      "name": "battlenet-2000000000000-+60000",
+      "secret_b64": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
+      "server_time_diff_ms": 60000,
+      "type": "battlenet",
+      "unix_ms": 2000000000000
+    },
+    {
+      "expected": "52745690",
+      "name": "battlenet-1767225600000-+0",
+      "secret_b64": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
+      "server_time_diff_ms": 0,
+      "type": "battlenet",
+      "unix_ms": 1767225600000
+    },
+    {
+      "expected": "52745690",
+      "name": "battlenet-1767225600000-+15000",
+      "secret_b64": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
+      "server_time_diff_ms": 15000,
+      "type": "battlenet",
+      "unix_ms": 1767225600000
+    },
+    {
+      "expected": "72582485",
+      "name": "battlenet-1767225600000-+60000",
+      "secret_b64": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
+      "server_time_diff_ms": 60000,
+      "type": "battlenet",
+      "unix_ms": 1767225600000
+    },
+    {
+      "expected": "511866",
+      "name": "trion-59000-+0",
+      "secret_b64": "VFJJT04tRklYVFVSRS1LRVktMDAxMTIyMzM0NDU1",
+      "server_time_diff_ms": 0,
+      "type": "trion",
+      "unix_ms": 59000
+    },
+    {
+      "expected": "226778",
+      "name": "trion-59000-+15000",
+      "secret_b64": "VFJJT04tRklYVFVSRS1LRVktMDAxMTIyMzM0NDU1",
+      "server_time_diff_ms": 15000,
+      "type": "trion",
+      "unix_ms": 59000
+    },
+    {
+      "expected": "678923",
+      "name": "trion-59000-+60000",
+      "secret_b64": "VFJJT04tRklYVFVSRS1LRVktMDAxMTIyMzM0NDU1",
+      "server_time_diff_ms": 60000,
+      "type": "trion",
+      "unix_ms": 59000
+    },
+    {
+      "expected": "360843",
+      "name": "trion-1111111109000-+0",
+      "secret_b64": "VFJJT04tRklYVFVSRS1LRVktMDAxMTIyMzM0NDU1",
+      "server_time_diff_ms": 0,
+      "type": "trion",
+      "unix_ms": 1111111109000
+    },
+    {
+      "expected": "815366",
+      "name": "trion-1111111109000-+15000",
+      "secret_b64": "VFJJT04tRklYVFVSRS1LRVktMDAxMTIyMzM0NDU1",
+      "server_time_diff_ms": 15000,
+      "type": "trion",
+      "unix_ms": 1111111109000
+    },
+    {
+      "expected": "084995",
+      "name": "trion-1111111109000-+60000",
+      "secret_b64": "VFJJT04tRklYVFVSRS1LRVktMDAxMTIyMzM0NDU1",
+      "server_time_diff_ms": 60000,
+      "type": "trion",
+      "unix_ms": 1111111109000
+    },
+    {
+      "expected": "694479",
+      "name": "trion-1234567890000-+0",
+      "secret_b64": "VFJJT04tRklYVFVSRS1LRVktMDAxMTIyMzM0NDU1",
+      "server_time_diff_ms": 0,
+      "type": "trion",
+      "unix_ms": 1234567890000
+    },
+    {
+      "expected": "694479",
+      "name": "trion-1234567890000-+15000",
+      "secret_b64": "VFJJT04tRklYVFVSRS1LRVktMDAxMTIyMzM0NDU1",
+      "server_time_diff_ms": 15000,
+      "type": "trion",
+      "unix_ms": 1234567890000
+    },
+    {
+      "expected": "980805",
+      "name": "trion-1234567890000-+60000",
+      "secret_b64": "VFJJT04tRklYVFVSRS1LRVktMDAxMTIyMzM0NDU1",
+      "server_time_diff_ms": 60000,
+      "type": "trion",
+      "unix_ms": 1234567890000
+    },
+    {
+      "expected": "145156",
+      "name": "trion-2000000000000-+0",
+      "secret_b64": "VFJJT04tRklYVFVSRS1LRVktMDAxMTIyMzM0NDU1",
+      "server_time_diff_ms": 0,
+      "type": "trion",
+      "unix_ms": 2000000000000
+    },
+    {
+      "expected": "419837",
+      "name": "trion-2000000000000-+15000",
+      "secret_b64": "VFJJT04tRklYVFVSRS1LRVktMDAxMTIyMzM0NDU1",
+      "server_time_diff_ms": 15000,
+      "type": "trion",
+      "unix_ms": 2000000000000
+    },
+    {
+      "expected": "030730",
+      "name": "trion-2000000000000-+60000",
+      "secret_b64": "VFJJT04tRklYVFVSRS1LRVktMDAxMTIyMzM0NDU1",
+      "server_time_diff_ms": 60000,
+      "type": "trion",
+      "unix_ms": 2000000000000
+    },
+    {
+      "expected": "424509",
+      "name": "trion-1767225600000-+0",
+      "secret_b64": "VFJJT04tRklYVFVSRS1LRVktMDAxMTIyMzM0NDU1",
+      "server_time_diff_ms": 0,
+      "type": "trion",
+      "unix_ms": 1767225600000
+    },
+    {
+      "expected": "424509",
+      "name": "trion-1767225600000-+15000",
+      "secret_b64": "VFJJT04tRklYVFVSRS1LRVktMDAxMTIyMzM0NDU1",
+      "server_time_diff_ms": 15000,
+      "type": "trion",
+      "unix_ms": 1767225600000
+    },
+    {
+      "expected": "545871",
+      "name": "trion-1767225600000-+60000",
+      "secret_b64": "VFJJT04tRklYVFVSRS1LRVktMDAxMTIyMzM0NDU1",
+      "server_time_diff_ms": 60000,
+      "type": "trion",
+      "unix_ms": 1767225600000
+    }
+  ],
+  "format": "totem-otp-variants-v1",
+  "note": "Generated by scripts/fixtures/gen_fixtures.py using an independent Python implementation; do not mirror the Go code under test."
+}
