@@ -121,11 +121,17 @@ the allow-list as the final gate.
   on the allow-list; because go-licenses reports only "Unlicense",
   `scripts/license-exceptions.txt` records this per-module choice. The
   global allow-list is unchanged.
-- **2026-12-09 — Native UI QA.** The app builds and ran on macOS;
-  screen capture is blocked by the environment's screen-recording
-  permissions, so rendering is additionally verified by MyGo's headless
-  `Tester` tests (rows, search, grouped sections, live codes).
-  Windows/Linux manual QA remains pending on the user's hardware.
+- **2026-12-09 — Native UI QA.** On macOS the live window renders the
+  vault unlock dialog, single-instance activation works, and every main
+  state (flat list, grouped sections, search filtering, add wizard,
+  settings, secret dialog with QR, hotkey editor, RTL layout) was
+  captured through MyGo's renderer via
+  `internal/ui/screenshot_capture_test.go` (run with `TOTEM_SHOTS=<dir>`
+  `go test ./internal/ui -run TestCaptureUIScreenshots`). Windows/Linux
+  manual QA remains pending on the user's hardware.
+  Known deviation: the secret dialog renders the Base32 key as
+  selectable text rather than a self-drawn masked control, so a screen
+  spy could read it while the dialog is open.
 - **2026-12-09 — Vault keyring scope.** The vault format supports
   `keySource=keyring` and raw 32-byte-key sealing, but the platform
   keyring wiring (zalando/go-keyring) lands with the M4 platform

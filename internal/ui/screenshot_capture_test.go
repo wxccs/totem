@@ -1,0 +1,93 @@
+package ui
+
+import (
+	"image/png"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	myui "github.com/egoist/mygo/ui"
+
+	"github.com/wxccs/totem/internal/ui/listrow"
+)
+
+// TestCaptureUIScreenshots renders the main UI states to PNG files for
+// manual inspection. It is a development aid, skipped unless TOTEM_SHOTS
+// names an output directory.
+func TestCaptureUIScreenshots(t *testing.T) {
+	dir := os.Getenv("TOTEM_SHOTS")
+	if dir == "" {
+		t.Skip("set TOTEM_SHOTS to an output directory")
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	app := testViewApp(t)
+	app.vault.Authenticators[0].AutoRefresh = true
+
+	capture := func(name string) {
+		tester := myui.NewTester(app.view, 960, 720)
+		tester.Frame()
+		tester.Advance(600 * time.Millisecond)
+		tester.Frame()
+		tester.Advance(600 * time.Millisecond)
+		tester.Frame()
+		file, err := os.Create(filepath.Join(dir, name+".png"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = file.Close() }()
+		if err := png.Encode(file, tester.Image()); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	capture("01-flat")
+
+	app.modeIndex = 1
+	app.model.SetMode(listrow.ViewGrouped)
+	capture("02-grouped")
+	app.modeIndex = 0
+	app.model.SetMode(listrow.ViewFlat)
+
+	app.query = "steam"
+	app.model.SetQuery(app.query)
+	capture("03-search")
+	app.query = ""
+	app.model.ClearSearch()
+
+	app.openWizard()
+	capture("04-wizard")
+	app.wizard.open = false
+
+	app.openSettings()
+	capture("05-settings")
+	app.settingsOpen = false
+
+	app.secretAuth = app.vault.Authenticators[0]
+	app.secretOpen = true
+	capture("06-secret")
+	app.secretOpen = false
+
+	app.hotkeyAuth = app.vault.Authenticators[0]
+	app.hotkeyOpen = true
+	capture("07-hotkey")
+	app.hotkeyOpen = false
+
+	// RTL rendering of the Arabic layout.
+	tester := myui.NewTesterWith(app.view, 960, 720, myui.TesterOptions{})
+	tester.SetDirection(myui.RightToLeft)
+	tester.Frame()
+	tester.Advance(600 * time.Millisecond)
+	tester.Frame()
+	file, err := os.Create(filepath.Join(dir, "08-rtl.png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = file.Close() }()
+	if err := png.Encode(file, tester.Image()); err != nil {
+		t.Fatal(err)
+	}
+}
