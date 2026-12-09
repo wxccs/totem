@@ -91,6 +91,16 @@ the allow-list as the final gate.
   embedded assets under `assets/fonts/` with their OFL texts; OFL-1.1 is
   accepted for bundled font assets at the user's request while the Go
   dependency allow-list stays unchanged.
+- **2026-12-09 — Totem logo and product-name capitalization.** The
+  project logo (a blue rounded square with a white keyhole standing on a
+  crossbar) is generated reproducibly by `scripts/branding`, which also
+  renders the 256 px preset icon and the monochrome tray glyph. The logo
+  is added to the preset icon library (`totem`) and to the README; the
+  tray icon now uses the brand glyph. User-facing product names use
+  "Totem" (window title, tray labels, UI strings, README and the
+  diagnostics header). Technical identifiers stay lowercase: the binary
+  and CLI command name `totem`, the module path `github.com/wxccs/totem`,
+  file names and the `totem -v` output name.
 - **2026-12-09 — Preset logos and custom icons.** The preset brand logos
   under `assets/icons/presets/` are copied from WinAuth's
   `WinAuth/Resources` at the user's explicit request (provenance and

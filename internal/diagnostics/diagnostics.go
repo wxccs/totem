@@ -27,7 +27,7 @@ type Input struct {
 func Generate(in Input) string {
 	var builder strings.Builder
 
-	fmt.Fprintf(&builder, "totem %s\n", in.Version)
+	fmt.Fprintf(&builder, "Totem %s\n", in.Version)
 	fmt.Fprintf(&builder, "go: %s\n", in.GoVersion)
 	fmt.Fprintf(&builder, "platform: %s/%s\n", in.OS, in.Arch)
 	fmt.Fprintf(&builder, "settings:\n")

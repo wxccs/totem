@@ -67,7 +67,7 @@ func TestGenerateRedactsSecrets(t *testing.T) {
 	}
 
 	for _, expected := range []string{
-		"totem 1.2.3",
+		"Totem 1.2.3",
 		"go1.27.4",
 		"darwin/arm64",
 		"language: de",

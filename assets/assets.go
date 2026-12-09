@@ -39,7 +39,7 @@ func PresetIcon(name string) ([]byte, bool) {
 // PresetNames lists the preset brand logo names.
 func PresetNames() []string {
 	return []string{
-		"google", "microsoft", "guildwars", "okta",
+		"totem", "google", "microsoft", "guildwars", "okta",
 		"steam", "battlenet", "trion", "dropbox", "github",
 	}
 }

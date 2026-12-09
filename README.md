@@ -1,6 +1,10 @@
-# totem
+# Totem
 
-**totem** is a cross-platform (Windows / macOS / Linux) open-source two-factor
+<p align="center">
+  <img src="assets/icons/totem-logo.png" alt="Totem logo" width="160">
+</p>
+
+**Totem** is a cross-platform (Windows / macOS / Linux) open-source two-factor
 authenticator written in Go. It is the modern successor of WinAuth: it generates
 RFC 6238 / RFC 4226 codes, imports existing WinAuth and Steam authenticators,
 and manages Steam trade confirmations.
@@ -62,7 +66,7 @@ changes.
 
 ## WinAuth compatibility
 
-totem is behaviorally compatible with WinAuth but is implemented as a
+Totem is behaviorally compatible with WinAuth but is implemented as a
 clean-room project: WinAuth is GPL-3.0, so no WinAuth or ykcore source code is
 copied, translated, or mechanically ported here. All behavior is implemented
 from the written specifications in [`docs/specs/`](docs/specs/) and public

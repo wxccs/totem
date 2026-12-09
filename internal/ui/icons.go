@@ -65,7 +65,7 @@ func canonicalPresetName(name string) string {
 		return "guildwars"
 	case "okta verify", "oktaverify", "okta":
 		return "okta"
-	case "google", "microsoft", "steam", "trion", "dropbox", "github":
+	case "totem", "google", "microsoft", "steam", "trion", "dropbox", "github":
 		return lowered
 	default:
 		return ""

@@ -321,6 +321,7 @@ func (a *App) viewEditDialog(c *myui.Context) {
 
 	iconOptions := []field.SelectOption{
 		{Value: "default", Label: i18n.T("wizard.details.iconDefault")},
+		{Value: "totem", Label: "Totem"},
 		{Value: "google", Label: "Google"},
 		{Value: "microsoft", Label: "Microsoft"},
 		{Value: "guildwars", Label: "Guild Wars 2"},

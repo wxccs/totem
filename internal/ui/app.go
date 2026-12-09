@@ -194,7 +194,7 @@ func Run(cfg Config) error {
 	mygo.App.WhenReady(func() {
 		applyAppLocale(app.settings.Language)
 		window := mygo.NewWindow(mygo.WindowOptions{
-			Title:     "totem",
+			Title:     "Totem",
 			Width:     width,
 			Height:    height,
 			MinWidth:  minWindowWidth,

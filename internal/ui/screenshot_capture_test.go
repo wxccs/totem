@@ -32,7 +32,7 @@ func TestCaptureUIScreenshots(t *testing.T) {
 	app := testViewApp(t)
 	app.vault.Authenticators[0].AutoRefresh = true
 	app.vault.Authenticators[0].Icon = vault.Icon{Kind: "preset", Value: "google"}
-	app.vault.Authenticators[1].Icon = vault.Icon{Kind: "preset", Value: "github"}
+	app.vault.Authenticators[1].Icon = vault.Icon{Kind: "preset", Value: "totem"}
 	app.vault.Authenticators[2].Icon = vault.Icon{Kind: "preset", Value: "steam"}
 	app.vault.Authenticators[3].Icon = vault.Icon{Kind: "preset", Value: "battlenet"}
 	app.vault.Authenticators[4].Icon = vault.Icon{Kind: "preset", Value: "trion"}

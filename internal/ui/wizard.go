@@ -245,6 +245,7 @@ func (a *App) viewWizardDetails(c *myui.Context, w *wizardState) {
 
 	iconOptions := []field.SelectOption{
 		{Value: "default", Label: i18n.T("wizard.details.iconDefault")},
+		{Value: "totem", Label: "Totem"},
 		{Value: "google", Label: "Google"},
 		{Value: "microsoft", Label: "Microsoft"},
 		{Value: "guildwars", Label: "Guild Wars 2"},

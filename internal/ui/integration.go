@@ -40,7 +40,7 @@ func (a *App) refreshTray() {
 			ID:             "main",
 			Icon:           assets.TrayIcon(),
 			IconIsTemplate: true,
-			ToolTip:        "totem",
+			ToolTip:        "Totem",
 			Menu:           a.trayMenu(),
 		})
 		if err != nil {
