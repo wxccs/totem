@@ -21,3 +21,6 @@ _tmp/
 # Python fixture tooling
 __pycache__/
 *.pyc
+
+# Stray root binary from go build
+/totem

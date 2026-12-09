@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/wxccs/totem/internal/crypto"
 	"github.com/wxccs/totem/internal/secret"
 )
@@ -566,4 +568,68 @@ func randomBytes(n int) ([]byte, error) {
 		return nil, fmt.Errorf("vault: generating random bytes: %w", err)
 	}
 	return buf, nil
+}
+
+// MergeAuthenticators appends entries to the vault, resolving duplicate
+// names with a numeric suffix and replacing empty or colliding IDs. It
+// returns how many entries were added and how many names changed.
+func MergeAuthenticators(v *Vault, entries []*Authenticator, now time.Time) (int, int) {
+	if v == nil {
+		return 0, 0
+	}
+	if v.Version == 0 {
+		v.Version = fileVersion
+	}
+
+	usedIDs := make(map[string]bool, len(v.Authenticators))
+	usedNames := make(map[string]bool, len(v.Authenticators))
+	for _, existing := range v.Authenticators {
+		usedIDs[existing.ID] = true
+		usedNames[existing.Name] = true
+	}
+
+	added, renamed := 0, 0
+	for _, entry := range entries {
+		if entry == nil {
+			continue
+		}
+
+		name := entry.Name
+		if name == "" {
+			name = entry.Issuer
+		}
+		if name == "" {
+			name = string(entry.Type)
+		}
+		if usedNames[name] {
+			for suffix := 2; ; suffix++ {
+				candidate := fmt.Sprintf("%s (%d)", name, suffix)
+				if !usedNames[candidate] {
+					name = candidate
+					renamed++
+					break
+				}
+			}
+		}
+
+		entry.Name = name
+
+		if entry.ID == "" || usedIDs[entry.ID] {
+			entry.ID = uuid.NewString()
+		}
+		entry.Order = v.NextOrder
+		if entry.CreatedAt.IsZero() {
+			entry.CreatedAt = now
+		}
+		entry.UpdatedAt = now
+
+		v.Authenticators = append(v.Authenticators, entry)
+		usedIDs[entry.ID] = true
+		usedNames[name] = true
+		v.NextOrder++
+		added++
+	}
+
+	v.UpdatedAt = now
+	return added, renamed
 }

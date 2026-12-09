@@ -310,3 +310,35 @@ func TestAuthenticatorLock(t *testing.T) {
 		t.Errorf("extras not restored: %+v", auth.Extras)
 	}
 }
+
+func TestMergeAuthenticators(t *testing.T) {
+	v := sampleVault()
+	now := fixedTime().Add(time.Hour)
+
+	entries := []*Authenticator{
+		{ID: "11111111-1111-4111-8111-111111111111", Name: "Example TOTP", Type: secret.TypeTOTP, Secret: []byte{1}, Digits: 6, Period: 30},
+		{Name: "Fresh entry", Type: secret.TypeTOTP, Secret: []byte{2}, Digits: 6, Period: 30},
+	}
+
+	added, renamed := MergeAuthenticators(v, entries, now)
+	if added != 2 || renamed != 1 {
+		t.Fatalf("added/renamed = %d/%d, want 2/1", added, renamed)
+	}
+
+	seenIDs := map[string]bool{}
+	for _, auth := range v.Authenticators {
+		if seenIDs[auth.ID] {
+			t.Errorf("duplicate ID %q", auth.ID)
+		}
+		seenIDs[auth.ID] = true
+	}
+	if v.Authenticators[3].Name != "Example TOTP (2)" {
+		t.Errorf("merged name = %q", v.Authenticators[3].Name)
+	}
+	if v.Authenticators[3].ID == "11111111-1111-4111-8111-111111111111" {
+		t.Error("colliding ID was reused")
+	}
+	if v.NextOrder != 5 {
+		t.Errorf("NextOrder = %d, want 5", v.NextOrder)
+	}
+}
