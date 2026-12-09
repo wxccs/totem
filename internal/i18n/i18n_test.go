@@ -65,3 +65,42 @@ func TestFormatSubstitutesArguments(t *testing.T) {
 		t.Errorf("Format = %q", got)
 	}
 }
+
+func TestAllTwelveLocalesAreEmbedded(t *testing.T) {
+	want := []string{
+		"ar", "bn", "de", "en", "es", "fr", "hi", "id", "pt", "ru", "ur", "zh-CN",
+	}
+	available := Available()
+	if len(available) != len(want) {
+		t.Fatalf("Available() = %v, want %v", available, want)
+	}
+	for index, name := range want {
+		if available[index] != name {
+			t.Errorf("Available()[%d] = %q, want %q", index, available[index], name)
+		}
+	}
+}
+
+func TestEveryLocaleTranslatesEveryKey(t *testing.T) {
+	baseline := catalogs["en"]
+	for _, language := range Available() {
+		catalog := catalogs[language]
+		for key := range baseline {
+			if _, ok := catalog[key]; !ok {
+				t.Errorf("locale %s is missing key %q", language, key)
+			}
+		}
+	}
+}
+
+func TestRTLLanguagesHaveDirectionSupport(t *testing.T) {
+	// The UI delegates direction to the desktop locale; here we only pin
+	// that the RTL catalogs load and translate.
+	for _, language := range []string{"ar", "ur"} {
+		SetLanguage(language)
+		if got := T("app.empty.add"); got == "" || got == "app.empty.add" {
+			t.Errorf("locale %s did not translate app.empty.add", language)
+		}
+	}
+	SetLanguage("en")
+}
