@@ -246,6 +246,97 @@ func TestResolvePathsExplicitPathWins(t *testing.T) {
 	}
 }
 
+func TestResolvePathsPrefersAppBundleContainer(t *testing.T) {
+	root := t.TempDir()
+	bundleDir := filepath.Join(root, "Portable", "Totem.app", "Contents", "MacOS")
+	if err := os.MkdirAll(bundleDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	portableDir := filepath.Dir(filepath.Dir(filepath.Dir(bundleDir)))
+	writeTestFile(t, filepath.Join(portableDir, SettingsFileName), `{}`)
+	writeTestFile(t, filepath.Join(portableDir, VaultFileName), "fake vault")
+
+	settingsPath, vaultPath, err := resolvePaths(
+		filepath.Join(t.TempDir(), "cwd"),
+		filepath.Join(bundleDir, "totem"),
+		filepath.Join(t.TempDir(), "totem"),
+	)
+	if err != nil {
+		t.Fatalf("resolvePaths: %v", err)
+	}
+	if settingsPath != filepath.Join(portableDir, SettingsFileName) {
+		t.Errorf("settings path = %q, want the app bundle's container", settingsPath)
+	}
+	if vaultPath != filepath.Join(portableDir, VaultFileName) {
+		t.Errorf("vault path = %q, want the app bundle's container", vaultPath)
+	}
+}
+
+func TestResolvePathsUsesExecutableDirectory(t *testing.T) {
+	root := t.TempDir()
+	exeDir := filepath.Join(root, "bin")
+	if err := os.MkdirAll(exeDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	writeTestFile(t, filepath.Join(exeDir, SettingsFileName), `{}`)
+	writeTestFile(t, filepath.Join(exeDir, VaultFileName), "fake vault")
+
+	settingsPath, vaultPath, err := resolvePaths(
+		filepath.Join(t.TempDir(), "cwd"),
+		filepath.Join(exeDir, "totem"),
+		filepath.Join(t.TempDir(), "totem"),
+	)
+	if err != nil {
+		t.Fatalf("resolvePaths: %v", err)
+	}
+	if settingsPath != filepath.Join(exeDir, SettingsFileName) {
+		t.Errorf("settings path = %q, want the executable directory", settingsPath)
+	}
+	if vaultPath != filepath.Join(exeDir, VaultFileName) {
+		t.Errorf("vault path = %q, want the executable directory", vaultPath)
+	}
+}
+
+func TestResolvePathsPrefersCurrentDirectoryOverExecutable(t *testing.T) {
+	cwd := t.TempDir()
+	exeDir := filepath.Join(t.TempDir(), "bin")
+	if err := os.MkdirAll(exeDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{cwd, exeDir} {
+		writeTestFile(t, filepath.Join(dir, SettingsFileName), `{}`)
+		writeTestFile(t, filepath.Join(dir, VaultFileName), "fake vault")
+	}
+
+	settingsPath, _, err := resolvePaths(cwd, filepath.Join(exeDir, "totem"), filepath.Join(t.TempDir(), "totem"))
+	if err != nil {
+		t.Fatalf("resolvePaths: %v", err)
+	}
+	if settingsPath != filepath.Join(cwd, SettingsFileName) {
+		t.Errorf("settings path = %q, want the current directory", settingsPath)
+	}
+}
+
+func TestCandidateDirsIncludeAppContainer(t *testing.T) {
+	dirs := candidateDirs("/work", "/Applications/Totem.app/Contents/MacOS/totem")
+	want := []string{"/work", "/Applications/Totem.app/Contents/MacOS", "/Applications"}
+	if len(dirs) != len(want) {
+		t.Fatalf("candidateDirs = %v, want %v", dirs, want)
+	}
+	for index := range want {
+		if dirs[index] != want[index] {
+			t.Errorf("candidateDirs[%d] = %q, want %q", index, dirs[index], want[index])
+		}
+	}
+}
+
+func TestCandidateDirsDedupe(t *testing.T) {
+	dirs := candidateDirs("/Applications", "/Applications/Totem.app/Contents/MacOS/totem")
+	if len(dirs) != 2 {
+		t.Errorf("candidateDirs = %v, want no duplicate /Applications", dirs)
+	}
+}
+
 func writeTestFile(t *testing.T, path, content string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {

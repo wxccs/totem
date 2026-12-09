@@ -58,6 +58,17 @@ After cloning, run `scripts/bootstrap.sh` once. It enables mandatory commit
 signing (`git config commit.gpgsign true`) and checks that `user.signingkey`
 is configured. All commits must be GPG-signed; CI rejects unsigned commits.
 
+## Portable settings
+
+Without `--config`, totem looks for a `settings.json` and `vault.bin` pair in
+the current directory, then in the executable's directory, and then in the
+folder containing `Totem.app` on macOS. When both files exist in one of those
+places, totem runs from there. Otherwise it uses the OS user-config directory
+and creates it when missing. An explicit `--config` path always wins and keeps
+`vault.bin` beside it. Downloaded macOS apps are resolved back from Apple's
+App Translocation temporary location, so portable files next to the original
+`Totem.app` are still found.
+
 ## Releases
 
 Pushing a `vX.Y.Z` tag publishes a GitHub release built by

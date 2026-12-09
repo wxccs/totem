@@ -307,16 +307,29 @@ the allow-list as the final gate.
   locked entries interactively before exporting.
 - **2026-12-09 — Portable local settings and vault.** Path resolution
   (`settings.ResolvePaths`) gives an explicit `--config` path the highest
-  priority and keeps `vault.bin` beside it. Without `--config`, when the
-  current working directory contains both `settings.json` and `vault.bin`,
-  that pair is used so totem can run from a portable directory. Otherwise
-  the OS user-config directory is used and created when missing. Both
-  files must exist locally; a lone local file never splits state between
-  directories. Settings still hold no secrets and the vault stays
-  encrypted and password-protected, but launching from an untrusted
-  directory can supply settings (for example a manual proxy) and an
-  attacker-known vault; users should only rely on local files they
+  priority and keeps `vault.bin` beside it. Without `--config`, the first
+  candidate directory holding both `settings.json` and `vault.bin` wins:
+  the current working directory, the executable's directory, then the
+  folder containing a macOS `.app` bundle. Otherwise the OS user-config
+  directory is used and created when missing. Both files must exist in
+  the same directory; a lone local file never splits state. Finder and
+  Explorer launches do not reliably set the working directory to the
+  app's folder, hence the executable-based candidates. macOS runs
+  quarantined apps from App Translocation: `internal/platform/apppath`
+  calls `SecTranslocateCreateOriginalPathForURL` through purego to recover
+  the original executable path and falls back to the translocated path
+  when the SPI is unavailable. Settings still hold no secrets and the
+  vault stays encrypted and password-protected, but launching from an
+  untrusted directory can supply settings (for example a manual proxy) and
+  an attacker-known vault; users should only rely on local files they
   control.
+- **2026-12-09 — Startup failure reporting.** Fatal startup errors and
+  panics are written to `totem-fatal.log` in the resolved config
+  directory, falling back to the executable directory and the system
+  temporary directory, and `TOTEM_LOG` overrides the location. On Windows
+  the GUI-subsystem build has no console, so the same error is also shown
+  in a message box. Reports contain versions, platform and the error/stack
+  only, never vault secrets.
 - **2026-12-09 — macOS release runner and v1.0.0 re-release.** The
   `macos-13` hosted runner no longer assigned jobs (a macOS build stayed
   queued for hours), so `.github/workflows/release.yml` uses

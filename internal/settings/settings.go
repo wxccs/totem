@@ -12,6 +12,8 @@ import (
 	"strings"
 
 	"github.com/spf13/viper"
+
+	"github.com/wxccs/totem/internal/platform/apppath"
 )
 
 // Settings holds every non-secret application preference.
@@ -109,31 +111,85 @@ func DefaultPath() (string, error) {
 }
 
 // ResolvePaths chooses the settings and vault files for a run. An explicit
-// settings path always wins and keeps the vault beside it. Otherwise, when
-// both settings.json and vault.bin exist in the current working directory,
-// that portable pair is used. In every other case the OS user-config
-// directory is used, and it is created when missing.
+// settings path always wins and keeps the vault beside it. Otherwise the
+// first candidate directory that holds both settings.json and vault.bin is
+// used: the current working directory, the executable's directory, then the
+// folder containing a macOS .app bundle. In every other case the OS
+// user-config directory is used, and it is created when missing.
 func ResolvePaths(explicitSettingsPath string) (settingsPath, vaultPath string, err error) {
 	if explicitSettingsPath != "" {
 		return explicitSettingsPath, filepath.Join(filepath.Dir(explicitSettingsPath), VaultFileName), nil
 	}
 
-	if cwd, getwdErr := os.Getwd(); getwdErr == nil {
-		localSettings := filepath.Join(cwd, SettingsFileName)
-		localVault := filepath.Join(cwd, VaultFileName)
+	cwd, _ := os.Getwd()
+	executable, _ := os.Executable()
+	executable = apppath.OriginalExecutable(executable)
+	defaultDir, err := DefaultDir()
+	if err != nil {
+		return "", "", err
+	}
+	return resolvePaths(cwd, executable, defaultDir)
+}
+
+// resolvePaths picks the first candidate directory that holds both files.
+func resolvePaths(cwd, executable, defaultDir string) (settingsPath, vaultPath string, err error) {
+	for _, dir := range candidateDirs(cwd, executable) {
+		localSettings := filepath.Join(dir, SettingsFileName)
+		localVault := filepath.Join(dir, VaultFileName)
 		if fileExists(localSettings) && fileExists(localVault) {
 			return localSettings, localVault, nil
 		}
 	}
 
-	dir, err := DefaultDir()
-	if err != nil {
-		return "", "", err
-	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := os.MkdirAll(defaultDir, 0o700); err != nil {
 		return "", "", fmt.Errorf("settings: creating config directory: %w", err)
 	}
-	return filepath.Join(dir, SettingsFileName), filepath.Join(dir, VaultFileName), nil
+	return filepath.Join(defaultDir, SettingsFileName), filepath.Join(defaultDir, VaultFileName), nil
+}
+
+// candidateDirs lists the directories checked for a portable pair: the
+// current working directory, the executable's directory and the folder
+// containing a macOS .app bundle.
+func candidateDirs(cwd, executable string) []string {
+	dirs := make([]string, 0, 3)
+	appendDir := func(dir string) {
+		if dir == "" {
+			return
+		}
+		for _, existing := range dirs {
+			if existing == dir {
+				return
+			}
+		}
+		dirs = append(dirs, dir)
+	}
+
+	appendDir(cwd)
+	if executable != "" {
+		appendDir(filepath.Dir(executable))
+		if container, ok := appBundleContainer(executable); ok {
+			appendDir(container)
+		}
+	}
+	return dirs
+}
+
+// appBundleContainer returns the directory containing a macOS .app bundle
+// when executable lives at <bundle>.app/Contents/MacOS/<name>.
+func appBundleContainer(executable string) (string, bool) {
+	dir := filepath.Dir(executable)
+	if filepath.Base(dir) != "MacOS" {
+		return "", false
+	}
+	contents := filepath.Dir(dir)
+	if filepath.Base(contents) != "Contents" {
+		return "", false
+	}
+	bundle := filepath.Dir(contents)
+	if !strings.HasSuffix(strings.ToLower(filepath.Base(bundle)), ".app") {
+		return "", false
+	}
+	return filepath.Dir(bundle), true
 }
 
 // fileExists reports whether path names an existing regular file.
