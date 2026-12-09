@@ -305,6 +305,18 @@ the allow-list as the final gate.
   UI export requires a plaintext warning confirmation and skips locked
   and Trion entries, reporting both counts; the CLI continues to unlock
   locked entries interactively before exporting.
+- **2026-12-09 — Portable local settings and vault.** Path resolution
+  (`settings.ResolvePaths`) gives an explicit `--config` path the highest
+  priority and keeps `vault.bin` beside it. Without `--config`, when the
+  current working directory contains both `settings.json` and `vault.bin`,
+  that pair is used so totem can run from a portable directory. Otherwise
+  the OS user-config directory is used and created when missing. Both
+  files must exist locally; a lone local file never splits state between
+  directories. Settings still hold no secrets and the vault stays
+  encrypted and password-protected, but launching from an untrusted
+  directory can supply settings (for example a manual proxy) and an
+  attacker-known vault; users should only rely on local files they
+  control.
 - **2026-12-09 — macOS release runner and v1.0.0 re-release.** The
   `macos-13` hosted runner no longer assigned jobs (a macOS build stayed
   queued for hours), so `.github/workflows/release.yml` uses

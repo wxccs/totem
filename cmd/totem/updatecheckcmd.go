@@ -50,13 +50,9 @@ func newUpdateCheckCmd(logger *slog.Logger, opts *options) *cobra.Command {
 // upstreamClientFromConfig builds the proxy-aware client from the saved
 // settings, falling back to the system proxy when settings cannot load.
 func upstreamClientFromConfig(opts *options) (*http.Client, error) {
-	settingsPath := opts.configPath
-	if settingsPath == "" {
-		defaultPath, err := settings.DefaultPath()
-		if err != nil {
-			return netconfig.NewClient(netconfig.ModeSystem, "", 20*time.Second)
-		}
-		settingsPath = defaultPath
+	settingsPath, _, err := settings.ResolvePaths(opts.configPath)
+	if err != nil {
+		return netconfig.NewClient(netconfig.ModeSystem, "", 20*time.Second)
 	}
 	loaded, err := settings.Load(settingsPath)
 	if err != nil {

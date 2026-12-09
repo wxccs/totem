@@ -156,6 +156,106 @@ func ptrTo[T any](v T) *T {
 	return &v
 }
 
+func TestResolvePathsPrefersCurrentDirectory(t *testing.T) {
+	local := t.TempDir()
+	defaultBase := t.TempDir()
+	t.Setenv("HOME", defaultBase)
+	t.Setenv("XDG_CONFIG_HOME", defaultBase)
+
+	writeTestFile(t, filepath.Join(local, SettingsFileName), `{}`)
+	writeTestFile(t, filepath.Join(local, VaultFileName), "fake vault")
+	t.Chdir(local)
+
+	settingsPath, vaultPath, err := ResolvePaths("")
+	if err != nil {
+		t.Fatalf("ResolvePaths: %v", err)
+	}
+	if settingsPath != filepath.Join(local, SettingsFileName) {
+		t.Errorf("settings path = %q, want the current directory", settingsPath)
+	}
+	if vaultPath != filepath.Join(local, VaultFileName) {
+		t.Errorf("vault path = %q, want the current directory", vaultPath)
+	}
+}
+
+func TestResolvePathsFallsBackToDefaultWhenLocalPairIncomplete(t *testing.T) {
+	local := t.TempDir()
+	defaultBase := t.TempDir()
+	t.Setenv("HOME", defaultBase)
+	t.Setenv("XDG_CONFIG_HOME", defaultBase)
+
+	writeTestFile(t, filepath.Join(local, SettingsFileName), `{}`)
+	t.Chdir(local)
+
+	settingsPath, vaultPath, err := ResolvePaths("")
+	if err != nil {
+		t.Fatalf("ResolvePaths: %v", err)
+	}
+	defaultDir, err := DefaultDir()
+	if err != nil {
+		t.Fatalf("DefaultDir: %v", err)
+	}
+	if settingsPath != filepath.Join(defaultDir, SettingsFileName) {
+		t.Errorf("settings path = %q, want the default directory", settingsPath)
+	}
+	if vaultPath != filepath.Join(defaultDir, VaultFileName) {
+		t.Errorf("vault path = %q, want the default directory", vaultPath)
+	}
+}
+
+func TestResolvePathsCreatesDefaultDirectory(t *testing.T) {
+	local := t.TempDir()
+	defaultBase := t.TempDir()
+	t.Setenv("HOME", defaultBase)
+	t.Setenv("XDG_CONFIG_HOME", defaultBase)
+	t.Chdir(local)
+
+	if _, _, err := ResolvePaths(""); err != nil {
+		t.Fatalf("ResolvePaths: %v", err)
+	}
+	defaultDir, err := DefaultDir()
+	if err != nil {
+		t.Fatalf("DefaultDir: %v", err)
+	}
+	info, err := os.Stat(defaultDir)
+	if err != nil {
+		t.Fatalf("default directory was not created: %v", err)
+	}
+	if !info.IsDir() {
+		t.Errorf("%s is not a directory", defaultDir)
+	}
+}
+
+func TestResolvePathsExplicitPathWins(t *testing.T) {
+	local := t.TempDir()
+	explicitDir := t.TempDir()
+	writeTestFile(t, filepath.Join(local, SettingsFileName), `{}`)
+	writeTestFile(t, filepath.Join(local, VaultFileName), "fake vault")
+	t.Chdir(local)
+
+	explicit := filepath.Join(explicitDir, SettingsFileName)
+	settingsPath, vaultPath, err := ResolvePaths(explicit)
+	if err != nil {
+		t.Fatalf("ResolvePaths: %v", err)
+	}
+	if settingsPath != explicit {
+		t.Errorf("settings path = %q, want explicit %q", settingsPath, explicit)
+	}
+	if vaultPath != filepath.Join(explicitDir, VaultFileName) {
+		t.Errorf("vault path = %q, want beside the explicit settings file", vaultPath)
+	}
+}
+
+func writeTestFile(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestProxySettingsRoundTripAndDefaults(t *testing.T) {
 	if got := Default().Proxy; got.Mode != "system" || got.URL != "" {
 		t.Errorf("default proxy = %+v, want system without URL", got)

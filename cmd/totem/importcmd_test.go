@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"io"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -35,6 +36,41 @@ func runImportCommand(t *testing.T, configPath, input string, args ...string) (s
 
 	err := root.Execute()
 	return out.String(), err
+}
+
+func TestResolveVaultPathPrefersCurrentDirectory(t *testing.T) {
+	local := t.TempDir()
+	defaultBase := t.TempDir()
+	t.Setenv("HOME", defaultBase)
+	t.Setenv("XDG_CONFIG_HOME", defaultBase)
+
+	for name, content := range map[string]string{
+		"settings.json": `{}`,
+		"vault.bin":     "fake vault",
+	} {
+		if err := os.WriteFile(filepath.Join(local, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Chdir(local)
+
+	vaultPath, err := resolveVaultPath("")
+	if err != nil {
+		t.Fatalf("resolveVaultPath: %v", err)
+	}
+	if vaultPath != filepath.Join(local, "vault.bin") {
+		t.Errorf("vault path = %q, want the current directory", vaultPath)
+	}
+
+	explicitDir := t.TempDir()
+	explicit := filepath.Join(explicitDir, "settings.json")
+	vaultPath, err = resolveVaultPath(explicit)
+	if err != nil {
+		t.Fatalf("resolveVaultPath explicit: %v", err)
+	}
+	if vaultPath != filepath.Join(explicitDir, "vault.bin") {
+		t.Errorf("vault path = %q, want beside %q", vaultPath, explicit)
+	}
 }
 
 func TestImportCommandCreatesVault(t *testing.T) {

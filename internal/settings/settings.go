@@ -62,6 +62,14 @@ type UpdateCheck struct {
 	Frequency string `json:"frequency" mapstructure:"frequency"`
 }
 
+// File names used beside settings.json.
+const (
+	// SettingsFileName is the non-secret settings file name.
+	SettingsFileName = "settings.json"
+	// VaultFileName is the encrypted vault file name.
+	VaultFileName = "vault.bin"
+)
+
 // Default returns the default settings.
 func Default() Settings {
 	return Settings{
@@ -97,7 +105,41 @@ func DefaultPath() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, "settings.json"), nil
+	return filepath.Join(dir, SettingsFileName), nil
+}
+
+// ResolvePaths chooses the settings and vault files for a run. An explicit
+// settings path always wins and keeps the vault beside it. Otherwise, when
+// both settings.json and vault.bin exist in the current working directory,
+// that portable pair is used. In every other case the OS user-config
+// directory is used, and it is created when missing.
+func ResolvePaths(explicitSettingsPath string) (settingsPath, vaultPath string, err error) {
+	if explicitSettingsPath != "" {
+		return explicitSettingsPath, filepath.Join(filepath.Dir(explicitSettingsPath), VaultFileName), nil
+	}
+
+	if cwd, getwdErr := os.Getwd(); getwdErr == nil {
+		localSettings := filepath.Join(cwd, SettingsFileName)
+		localVault := filepath.Join(cwd, VaultFileName)
+		if fileExists(localSettings) && fileExists(localVault) {
+			return localSettings, localVault, nil
+		}
+	}
+
+	dir, err := DefaultDir()
+	if err != nil {
+		return "", "", err
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", "", fmt.Errorf("settings: creating config directory: %w", err)
+	}
+	return filepath.Join(dir, SettingsFileName), filepath.Join(dir, VaultFileName), nil
+}
+
+// fileExists reports whether path names an existing regular file.
+func fileExists(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && !info.IsDir()
 }
 
 // Load reads settings from path. A missing file is created with defaults.

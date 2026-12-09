@@ -35,21 +35,12 @@ func newDiagnosticsCmd(logger *slog.Logger, opts *options) *cobra.Command {
 
 // runDiagnostics collects the report inputs.
 func runDiagnostics(cmd *cobra.Command, opts *options, output string) error {
-	settingsPath := opts.configPath
-	if settingsPath == "" {
-		defaultPath, err := settings.DefaultPath()
-		if err != nil {
-			return err
-		}
-		settingsPath = defaultPath
-	}
-
-	loadedSettings, err := settings.Load(settingsPath)
+	settingsPath, vaultPath, err := settings.ResolvePaths(opts.configPath)
 	if err != nil {
 		return err
 	}
 
-	vaultPath, err := resolveVaultPath(opts.configPath)
+	loadedSettings, err := settings.Load(settingsPath)
 	if err != nil {
 		return err
 	}

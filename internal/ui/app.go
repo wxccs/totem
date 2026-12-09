@@ -145,13 +145,9 @@ func Run(cfg Config) error {
 	const fn = "internal.ui.Run"
 	log := logging.WithFn(logger, fn)
 
-	settingsPath := cfg.ConfigPath
-	if settingsPath == "" {
-		defaultPath, err := settings.DefaultPath()
-		if err != nil {
-			return err
-		}
-		settingsPath = defaultPath
+	settingsPath, vaultPath, err := settings.ResolvePaths(cfg.ConfigPath)
+	if err != nil {
+		return err
 	}
 
 	loaded, err := settings.Load(settingsPath)
@@ -161,7 +157,6 @@ func Run(cfg Config) error {
 	applyLanguage(loaded.Language)
 	applyThemeSource(loaded.Theme)
 
-	vaultPath := filepath.Join(filepath.Dir(settingsPath), "vault.bin")
 	app := &App{
 		logger:         logger,
 		settingsPath:   settingsPath,

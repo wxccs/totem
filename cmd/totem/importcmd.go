@@ -7,7 +7,6 @@ import (
 	"io"
 	"log/slog"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -201,14 +200,10 @@ func openOrCreateVault(prompt *prompter, path string, now time.Time) (*vault.Vau
 	return nil, "", errors.New("unable to choose a vault password")
 }
 
-// resolveVaultPath derives vault.bin from the global --config path.
+// resolveVaultPath resolves vault.bin beside the explicit --config path,
+// or from the current directory when it holds a portable settings.json and
+// vault.bin pair, and from the user-config directory otherwise.
 func resolveVaultPath(configPath string) (string, error) {
-	if configPath != "" {
-		return filepath.Join(filepath.Dir(configPath), "vault.bin"), nil
-	}
-	dir, err := settings.DefaultDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(dir, "vault.bin"), nil
+	_, vaultPath, err := settings.ResolvePaths(configPath)
+	return vaultPath, err
 }
