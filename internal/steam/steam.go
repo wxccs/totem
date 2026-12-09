@@ -31,10 +31,6 @@ const (
 	defaultCommunityURL = "https://steamcommunity.com"
 	// defaultAPIURL is the Steam Web API base URL.
 	defaultAPIURL = "https://api.steampowered.com"
-	// oauthClientID is the mobile OAuth client ID used by the official app.
-	oauthClientID = "DE45CD61"
-	// oauthScope is the OAuth scope requested at login.
-	oauthScope = "read_profile write_profile read_client write_client"
 	// userAgent is the Android Steam app user agent.
 	userAgent = "Mozilla/5.0 (Linux; U; Android 4.1.1; en-us; Nexus 4 Build/JOP40D) AppleWebKit/534.30 (KHTML, like Gecko) Version/4.0 Mobile Safari/534.30"
 )
@@ -77,6 +73,7 @@ type Config struct {
 type Account struct {
 	SteamID        string
 	AccessToken    string
+	RefreshToken   string
 	IdentitySecret string
 	DeviceID       string
 	ServerTimeDiff int64
@@ -84,8 +81,9 @@ type Account struct {
 
 // LoginResult reports a successful login.
 type LoginResult struct {
-	SteamID     string
-	AccessToken string
+	SteamID      string
+	AccessToken  string
+	RefreshToken string
 }
 
 // Confirmation is one pending trade confirmation.
@@ -180,87 +178,135 @@ func TimeHash(identitySecret string, serverTime int64, tag string) (string, erro
 	return base64.StdEncoding.EncodeToString(mac.Sum(nil)), nil
 }
 
-// Login performs the mobile login flow. codeFn returns the current Steam
-// Guard code and may be called several times.
+const (
+	// authServicePrefix is the unified Web API path prefix of the
+	// IAuthenticationService methods.
+	authServicePrefix = "/IAuthenticationService/"
+	// websiteID identifies the login as one for the official mobile app.
+	websiteID = "Mobile"
+	// platformTypeMobileApp is k_EAuthTokenPlatformType_MobileApp.
+	platformTypeMobileApp = 3
+	// persistencePersistent is k_ESessionPersistence_Persistent.
+	persistencePersistent = 1
+	// osTypeAndroid9 is Steam's EOSType for Android 9, the platform the
+	// official mobile app reports.
+	osTypeAndroid9 = -500
+	// gamingDeviceTypePhone marks the device as a phone.
+	gamingDeviceTypePhone = 1
+
+	// Session guard types from EAuthSessionGuardType that take a code.
+	guardTypeEmailCode  = 2
+	guardTypeDeviceCode = 3
+
+	// EResult values returned in the x-eresult header.
+	eresultOK                          = 1
+	eresultInvalidPassword             = 5
+	eresultAccessDenied                = 15
+	eresultExpired                     = 27
+	eresultInvalidLoginAuthCode        = 65
+	eresultExpiredLoginAuthCode        = 71
+	eresultRateLimitExceeded           = 84
+	eresultAccountLoginDeniedTwoFactor = 85
+	eresultAccountLoginDeniedThrottle  = 87
+)
+
+// flexibleUint64 decodes a uint64 that Steam sends as a JSON number or a
+// JSON string and re-encodes it as a JSON string.
+type flexibleUint64 string
+
+// UnmarshalJSON accepts both spellings Steam uses for 64-bit identifiers.
+func (v *flexibleUint64) UnmarshalJSON(data []byte) error {
+	text := string(bytes.TrimSpace(data))
+	if len(text) >= 2 && text[0] == '"' && text[len(text)-1] == '"' {
+		text = text[1 : len(text)-1]
+	}
+	if text == "null" || text == "" {
+		*v = ""
+		return nil
+	}
+	if _, err := strconv.ParseUint(text, 10, 64); err != nil {
+		return fmt.Errorf("steam: invalid identifier %q: %w", text, err)
+	}
+	*v = flexibleUint64(text)
+	return nil
+}
+
+// MarshalJSON writes the identifier as a JSON string, which preserves
+// every digit of a uint64 that a JSON number would round.
+func (v flexibleUint64) MarshalJSON() ([]byte, error) {
+	if v == "" {
+		return []byte("null"), nil
+	}
+	return json.Marshal(string(v))
+}
+
+// passwordKey is the RSA key and timestamp used to encrypt the password.
+type passwordKey struct {
+	modulus   string
+	exponent  string
+	timestamp flexibleUint64
+}
+
+// allowedConfirmation is one Steam Guard step of a login session.
+type allowedConfirmation struct {
+	ConfirmationType int `json:"confirmation_type"`
+}
+
+// beginAuthResponse is the state of a started credential login.
+type beginAuthResponse struct {
+	ClientID             flexibleUint64        `json:"client_id"`
+	RequestID            string                `json:"request_id"`
+	Interval             float64               `json:"interval"`
+	AllowedConfirmations []allowedConfirmation `json:"allowed_confirmations"`
+	SteamID              flexibleUint64        `json:"steamid"`
+}
+
+// Login performs the credential login through IAuthenticationService.
+// codeFn returns the current Steam Guard code and is called only when a
+// confirmation needs one.
 func (c *Client) Login(ctx context.Context, username, password string, codeFn func() (string, error)) (*LoginResult, error) {
-	modulus, exponent, timestamp, err := c.fetchRSAKey(ctx, username)
+	key, err := c.fetchPasswordKey(ctx, username)
 	if err != nil {
 		return nil, err
 	}
 
-	encryptedPassword, err := encryptPassword(password, modulus, exponent)
+	encryptedPassword, err := encryptPassword(password, key.modulus, key.exponent)
 	if err != nil {
 		return nil, err
 	}
 
-	code, err := codeFn()
-	if err != nil {
-		return nil, fmt.Errorf("steam: generating Steam Guard code: %w", err)
+	var begin beginAuthResponse
+	input := map[string]any{
+		"account_name":         username,
+		"encrypted_password":   encryptedPassword,
+		"encryption_timestamp": key.timestamp,
+		"remember_login":       true,
+		"platform_type":        platformTypeMobileApp,
+		"persistence":          persistencePersistent,
+		"website_id":           websiteID,
+		"device_details": map[string]any{
+			"device_friendly_name": "Totem",
+			"platform_type":        platformTypeMobileApp,
+			"os_type":              osTypeAndroid9,
+			"gaming_device_type":   gamingDeviceTypePhone,
+		},
+		"language":  0,
+		"qos_level": 2,
 	}
-
-	form := url.Values{}
-	form.Set("password", encryptedPassword)
-	form.Set("username", username)
-	form.Set("twofactorcode", code)
-	form.Set("emailauth", "")
-	form.Set("captchagid", "")
-	form.Set("captcha_text", "")
-	form.Set("emailsteamid", "")
-	form.Set("rsatimestamp", timestamp)
-	form.Set("remember_login", "false")
-	form.Set("oauth_client_id", oauthClientID)
-	form.Set("oauth_scope", oauthScope)
-	// The field name is misspelled in the Steam mobile protocol; it is
-	// reproduced verbatim for compatibility.
-	form.Set("donotache", strconv.FormatInt(c.now().UnixMilli(), 10))
-
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost,
-		c.communityURL+"/mobilelogin/dologin/", strings.NewReader(form.Encode()))
-	if err != nil {
-		return nil, fmt.Errorf("steam: building login request: %w", err)
-	}
-	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	request.Header.Set("User-Agent", userAgent)
-	request.Header.Set("X-Requested-With", "com.valvesoftware.android.steam.community")
-
-	response, err := c.httpClient.Do(request)
-	if err != nil {
-		return nil, fmt.Errorf("steam: login request: %w", err)
-	}
-	defer func() { _ = response.Body.Close() }()
-
-	var payload struct {
-		Success           bool   `json:"success"`
-		Message           string `json:"message"`
-		RequiresTwoFactor bool   `json:"requires_twofactor"`
-		CaptchaNeeded     bool   `json:"captcha_needed"`
-		EmailAuthNeeded   bool   `json:"emailauth_needed"`
-		OAuth             string `json:"oauth"`
-	}
-	if err := decodeJSONBody(response, &payload); err != nil {
+	if err := c.authServiceRequest(ctx, "BeginAuthSessionViaCredentials", input, &begin, nil); err != nil {
 		return nil, err
 	}
 
-	switch {
-	case payload.CaptchaNeeded:
-		return nil, ErrCaptchaRequired
-	case payload.EmailAuthNeeded:
-		return nil, ErrEmailAuthRequired
-	case !payload.Success:
-		if payload.RequiresTwoFactor {
-			return nil, ErrTwoFactorRequired
-		}
-		if strings.Contains(strings.ToLower(payload.Message), "password") ||
-			strings.Contains(strings.ToLower(payload.Message), "incorrect") {
-			return nil, ErrInvalidCredentials
-		}
-		if strings.TrimSpace(payload.Message) == "" {
-			return nil, ErrSteamRejected
-		}
-		return nil, fmt.Errorf("steam: login failed: %s", payload.Message)
+	if err := c.confirmLogin(ctx, &begin, codeFn); err != nil {
+		return nil, err
 	}
 
-	steamID, accessToken, err := parseOAuthString(payload.OAuth)
+	steamID := string(begin.SteamID)
+	if steamID == "" {
+		return nil, errors.New("steam: login response is missing the Steam ID")
+	}
+
+	accessToken, refreshToken, err := c.pollLogin(ctx, &begin)
 	if err != nil {
 		return nil, err
 	}
@@ -268,58 +314,294 @@ func (c *Client) Login(ctx context.Context, username, password string, codeFn fu
 	c.mu.Lock()
 	c.account.SteamID = steamID
 	c.account.AccessToken = accessToken
+	c.account.RefreshToken = refreshToken
 	c.mu.Unlock()
 
-	return &LoginResult{SteamID: steamID, AccessToken: accessToken}, nil
+	if accessToken == "" {
+		if err := c.renewAccessToken(ctx); err != nil {
+			return nil, err
+		}
+		account := c.Account()
+		accessToken = account.AccessToken
+		refreshToken = account.RefreshToken
+	}
+	if accessToken == "" {
+		return nil, errors.New("steam: login response is missing the access token")
+	}
+
+	return &LoginResult{
+		SteamID:      steamID,
+		AccessToken:  accessToken,
+		RefreshToken: refreshToken,
+	}, nil
 }
 
-// parseOAuthString decodes the stringified JSON in the oauth field.
-func parseOAuthString(raw string) (steamID, accessToken string, err error) {
-	var payload struct {
-		SteamID    string `json:"steamid"`
-		OAuthToken string `json:"oauth_token"`
+// confirmLogin submits the Steam Guard code the allowed confirmations
+// require and leaves other confirmations for polling.
+func (c *Client) confirmLogin(ctx context.Context, begin *beginAuthResponse, codeFn func() (string, error)) error {
+	guard := 0
+	for _, confirmation := range begin.AllowedConfirmations {
+		switch confirmation.ConfirmationType {
+		case guardTypeDeviceCode:
+			guard = guardTypeDeviceCode
+		case guardTypeEmailCode:
+			if guard != guardTypeDeviceCode {
+				guard = guardTypeEmailCode
+			}
+		}
 	}
-	if err := json.Unmarshal([]byte(raw), &payload); err != nil {
-		return "", "", fmt.Errorf("steam: decoding oauth payload: %w", err)
+	if guard != guardTypeDeviceCode && guard != guardTypeEmailCode {
+		// A device or email confirmation is approved on the user's device;
+		// polling observes it. No guard also needs nothing.
+		return nil
 	}
-	if payload.SteamID == "" || payload.OAuthToken == "" {
-		return "", "", errors.New("steam: oauth payload is incomplete")
-	}
-	return payload.SteamID, payload.OAuthToken, nil
-}
 
-// fetchRSAKey retrieves the login RSA public key.
-func (c *Client) fetchRSAKey(ctx context.Context, username string) (modulus, exponent, timestamp string, err error) {
-	form := url.Values{}
-	form.Set("username", username)
-
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost,
-		c.communityURL+"/mobilelogin/getrsakey", strings.NewReader(form.Encode()))
+	code, err := codeFn()
 	if err != nil {
-		return "", "", "", fmt.Errorf("steam: building RSA key request: %w", err)
+		return fmt.Errorf("steam: generating Steam Guard code: %w", err)
+	}
+	code = strings.TrimSpace(code)
+	if code == "" {
+		if guard == guardTypeEmailCode {
+			return ErrEmailAuthRequired
+		}
+		return ErrTwoFactorRequired
+	}
+
+	input := map[string]any{
+		"client_id": begin.ClientID,
+		"steamid":   begin.SteamID,
+		"code":      code,
+		"code_type": guard,
+	}
+	return c.authServiceRequest(ctx, "UpdateAuthSessionWithSteamGuardCode", input, nil, nil)
+}
+
+// pollLogin waits until Steam issues the session tokens.
+func (c *Client) pollLogin(ctx context.Context, begin *beginAuthResponse) (accessToken, refreshToken string, err error) {
+	interval := time.Duration(begin.Interval * float64(time.Second))
+	if interval <= 0 {
+		interval = 5 * time.Second
+	}
+
+	for {
+		var payload struct {
+			AccessToken  string `json:"access_token"`
+			RefreshToken string `json:"refresh_token"`
+		}
+		input := map[string]any{
+			"client_id":  begin.ClientID,
+			"request_id": begin.RequestID,
+		}
+		if err := c.authServiceRequest(ctx, "PollAuthSessionStatus", input, &payload, nil); err != nil {
+			return "", "", err
+		}
+		if payload.AccessToken != "" || payload.RefreshToken != "" {
+			return payload.AccessToken, payload.RefreshToken, nil
+		}
+
+		select {
+		case <-ctx.Done():
+			return "", "", fmt.Errorf("steam: waiting for Steam login: %w", ctx.Err())
+		case <-time.After(interval):
+		}
+	}
+}
+
+// renewAccessToken exchanges the refresh token for a new access token.
+func (c *Client) renewAccessToken(ctx context.Context) error {
+	c.mu.Lock()
+	steamID := c.account.SteamID
+	accessToken := c.account.AccessToken
+	refreshToken := c.account.RefreshToken
+	c.mu.Unlock()
+	if steamID == "" || refreshToken == "" {
+		return ErrNotLoggedIn
+	}
+
+	var payload struct {
+		AccessToken  string `json:"access_token"`
+		RefreshToken string `json:"refresh_token"`
+	}
+	input := map[string]any{
+		"refresh_token": refreshToken,
+		"steamid":       steamID,
+		"renewal_type":  0,
+	}
+	if err := c.authServiceRequest(ctx, "GenerateAccessTokenForApp", input, &payload, &accessToken); err != nil {
+		return err
+	}
+	if payload.AccessToken == "" {
+		return errors.New("steam: token renewal returned no access token")
+	}
+
+	c.mu.Lock()
+	c.account.AccessToken = payload.AccessToken
+	if payload.RefreshToken != "" {
+		c.account.RefreshToken = payload.RefreshToken
+	}
+	c.mu.Unlock()
+	return nil
+}
+
+// fetchPasswordKey retrieves the RSA key for encrypting the password.
+func (c *Client) fetchPasswordKey(ctx context.Context, username string) (*passwordKey, error) {
+	query := url.Values{}
+	query.Set("account_name", username)
+
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet,
+		c.apiURL+authServicePrefix+"GetPasswordRSAPublicKey/v1/?"+query.Encode(), nil)
+	if err != nil {
+		return nil, fmt.Errorf("steam: building RSA key request: %w", err)
+	}
+	request.Header.Set("User-Agent", userAgent)
+
+	response, err := c.httpClient.Do(request)
+	if err != nil {
+		return nil, fmt.Errorf("steam: RSA key request: %w", err)
+	}
+	defer func() { _ = response.Body.Close() }()
+
+	body, err := io.ReadAll(io.LimitReader(response.Body, 1<<20))
+	if err != nil {
+		return nil, fmt.Errorf("steam: reading RSA key response: %w", err)
+	}
+	trimmed := bytes.TrimSpace(body)
+	if len(trimmed) == 0 || string(trimmed) == "null" {
+		return nil, ErrSteamRejected
+	}
+	if err := steamAuthError(eresultOf(response), errorMessageOf(response)); err != nil {
+		return nil, err
+	}
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		return nil, fmt.Errorf("steam: RSA key request: status %s", response.Status)
+	}
+
+	var payload struct {
+		Response struct {
+			PublicKeyMod string         `json:"publickey_mod"`
+			PublicKeyExp string         `json:"publickey_exp"`
+			Timestamp    flexibleUint64 `json:"timestamp"`
+		} `json:"response"`
+	}
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return nil, fmt.Errorf("steam: decoding RSA key response: %w", err)
+	}
+	if payload.Response.PublicKeyMod == "" || payload.Response.PublicKeyExp == "" {
+		return nil, errors.New("steam: RSA key unavailable")
+	}
+	return &passwordKey{
+		modulus:   payload.Response.PublicKeyMod,
+		exponent:  payload.Response.PublicKeyExp,
+		timestamp: payload.Response.Timestamp,
+	}, nil
+}
+
+// authServiceRequest calls one IAuthenticationService method with
+// input_json and decodes the response envelope. accessToken is sent as
+// the access_token query parameter when the method takes one, even when
+// its value is empty (as Steam's own clients do after a refresh-token
+// login).
+func (c *Client) authServiceRequest(ctx context.Context, method string, input any, target any, accessToken *string) error {
+	payload, err := json.Marshal(input)
+	if err != nil {
+		return fmt.Errorf("steam: encoding %s request: %w", method, err)
+	}
+
+	form := url.Values{}
+	form.Set("input_json", string(payload))
+	requestURL := c.apiURL + authServicePrefix + method + "/v1/"
+	if accessToken != nil {
+		query := url.Values{}
+		query.Set("access_token", *accessToken)
+		requestURL += "?" + query.Encode()
+	}
+
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, requestURL, strings.NewReader(form.Encode()))
+	if err != nil {
+		return fmt.Errorf("steam: building %s request: %w", method, err)
 	}
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	request.Header.Set("User-Agent", userAgent)
 
 	response, err := c.httpClient.Do(request)
 	if err != nil {
-		return "", "", "", fmt.Errorf("steam: RSA key request: %w", err)
+		return fmt.Errorf("steam: %s request: %w", method, err)
 	}
 	defer func() { _ = response.Body.Close() }()
 
-	var payload struct {
-		Success      bool   `json:"success"`
-		PublicKeyMod string `json:"publickey_mod"`
-		PublicKeyExp string `json:"publickey_exp"`
-		Timestamp    string `json:"timestamp"`
+	body, err := io.ReadAll(io.LimitReader(response.Body, 1<<20))
+	if err != nil {
+		return fmt.Errorf("steam: reading %s response: %w", method, err)
 	}
-	if err := json.NewDecoder(response.Body).Decode(&payload); err != nil {
-		return "", "", "", fmt.Errorf("steam: decoding RSA key response: %w", err)
+	trimmed := bytes.TrimSpace(body)
+	if len(trimmed) == 0 || string(trimmed) == "null" {
+		// Steam answers empty or null bodies under risk control.
+		return ErrSteamRejected
 	}
-	if !payload.Success || payload.PublicKeyMod == "" || payload.PublicKeyExp == "" {
-		return "", "", "", errors.New("steam: RSA key unavailable")
+	if err := steamAuthError(eresultOf(response), errorMessageOf(response)); err != nil {
+		return err
 	}
-	return payload.PublicKeyMod, payload.PublicKeyExp, payload.Timestamp, nil
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		return fmt.Errorf("steam: %s request: status %s", method, response.Status)
+	}
+
+	var envelope struct {
+		Response json.RawMessage `json:"response"`
+	}
+	if err := json.Unmarshal(body, &envelope); err != nil {
+		return fmt.Errorf("steam: decoding %s response: %w", method, err)
+	}
+	if target != nil && len(envelope.Response) > 0 && string(envelope.Response) != "null" {
+		if err := json.Unmarshal(envelope.Response, target); err != nil {
+			return fmt.Errorf("steam: decoding %s response: %w", method, err)
+		}
+	}
+	return nil
+}
+
+// eresultOf returns the EResult of a service response; an absent header is
+// treated as success.
+func eresultOf(response *http.Response) int {
+	value := strings.TrimSpace(response.Header.Get("x-eresult"))
+	if value == "" {
+		return eresultOK
+	}
+	eresult, err := strconv.Atoi(value)
+	if err != nil {
+		return 0
+	}
+	return eresult
+}
+
+// errorMessageOf returns the URL-decoded x-error_message header.
+func errorMessageOf(response *http.Response) string {
+	message := response.Header.Get("x-error_message")
+	if unescaped, err := url.QueryUnescape(message); err == nil {
+		return unescaped
+	}
+	return message
+}
+
+// steamAuthError maps an EResult to a login error.
+func steamAuthError(eresult int, message string) error {
+	switch eresult {
+	case eresultOK, 0:
+		return nil
+	case eresultInvalidPassword:
+		return ErrInvalidCredentials
+	case eresultInvalidLoginAuthCode, eresultExpiredLoginAuthCode, eresultAccountLoginDeniedTwoFactor:
+		return ErrTwoFactorRequired
+	case eresultAccessDenied, eresultExpired:
+		return ErrSteamRejected
+	case eresultRateLimitExceeded, eresultAccountLoginDeniedThrottle:
+		return ErrSteamRejected
+	default:
+		if message != "" {
+			return fmt.Errorf("steam: login failed: %s", message)
+		}
+		return fmt.Errorf("steam: login failed (eresult %d)", eresult)
+	}
 }
 
 // encryptPassword encrypts the password with RSA PKCS#1 v1.5.
@@ -342,11 +624,38 @@ func encryptPassword(password, modulusHex, exponentHex string) (string, error) {
 	return base64.StdEncoding.EncodeToString(encrypted), nil
 }
 
-// RefreshSession exchanges the access token for fresh session cookies.
+// RefreshSession validates the mobile session, renewing an expired access
+// token from the refresh token first when available.
 func (c *Client) RefreshSession(ctx context.Context) error {
 	c.mu.Lock()
 	accessToken := c.account.AccessToken
+	refreshToken := c.account.RefreshToken
 	c.mu.Unlock()
+
+	if accessToken == "" {
+		if refreshToken == "" {
+			return ErrNotLoggedIn
+		}
+		if err := c.renewAccessToken(ctx); err != nil {
+			return err
+		}
+		accessToken = c.Account().AccessToken
+	}
+
+	err := c.fetchWGToken(ctx, accessToken)
+	if err == nil || refreshToken == "" {
+		return err
+	}
+
+	// The access token may have expired; the refresh token outlives it.
+	if renewErr := c.renewAccessToken(ctx); renewErr != nil {
+		return err
+	}
+	return c.fetchWGToken(ctx, c.Account().AccessToken)
+}
+
+// fetchWGToken exchanges an access token for the web session tokens.
+func (c *Client) fetchWGToken(ctx context.Context, accessToken string) error {
 	if accessToken == "" {
 		return ErrNotLoggedIn
 	}

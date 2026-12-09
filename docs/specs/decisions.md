@@ -355,3 +355,19 @@ the allow-list as the final gate.
   update an existing menu without a window, and importing a backup
   archive resets the vault to the locked state before rebuilding, so
   the menu does not keep the replaced vault.
+- **2026-12-10 — Steam login moved to IAuthenticationService.** The
+  failure was reported on both macOS and Windows; live testing against
+  Steam from macOS through the local proxy showed the legacy
+  `mobilelogin/dologin` no longer returns an `oauth` token: it answers
+  `success=true, login_complete=true` and nothing else, which made the
+  client fail with "decoding oauth payload: unexpected end of JSON
+  input" after Steam had already accepted the password and Steam Guard
+  code. Login now uses the unified `IAuthenticationService` Web API
+  (`GetPasswordRSAPublicKey`, `BeginAuthSessionViaCredentials`,
+  `UpdateAuthSessionWithSteamGuardCode`, `PollAuthSessionStatus`,
+  `GenerateAccessTokenForApp`) with `input_json` and snake_case field
+  names, matching current SteamKit-based clients. The ~24 hour JWT
+  access token plus long-lived refresh token are both persisted in
+  `sessionData`; session refresh renews the access token when
+  `GetWGToken` fails. A Steam Guard code typed into the login form now
+  overrides the locally generated one.

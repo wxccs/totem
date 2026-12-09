@@ -49,13 +49,14 @@ func TestTimeHashGolden(t *testing.T) {
 	}
 }
 
-// stubServer emulates the Steam mobile login, IMobileAuth, and
+// stubServer emulates the Steam authentication, IMobileAuth, and
 // confirmation endpoints.
 type stubServer struct {
 	server   *httptest.Server
 	private  *rsa.PrivateKey
 	mu       sync.Mutex
 	requests []recordedRequest
+	guardOK  bool
 }
 
 type recordedRequest struct {
@@ -74,51 +75,94 @@ func newStubServer(t *testing.T) *stubServer {
 	stub := &stubServer{private: key}
 	mux := http.NewServeMux()
 
-	mux.HandleFunc("/mobilelogin/getrsakey", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/IAuthenticationService/GetPasswordRSAPublicKey/v1/", func(w http.ResponseWriter, r *http.Request) {
 		stub.record(r)
-		_ = r.ParseForm()
-		_ = json.NewEncoder(w).Encode(map[string]any{
-			"success":       true,
+		if r.Method != http.MethodGet {
+			http.Error(w, "GET only", http.StatusMethodNotAllowed)
+			return
+		}
+		if r.URL.Query().Get("account_name") != "fixture-user" {
+			w.Header().Set("x-eresult", "5")
+			_ = json.NewEncoder(w).Encode(map[string]any{"response": map[string]any{}})
+			return
+		}
+		w.Header().Set("x-eresult", "1")
+		_ = json.NewEncoder(w).Encode(map[string]any{"response": map[string]any{
 			"publickey_mod": hex.EncodeToString(key.N.Bytes()),
 			"publickey_exp": fmt.Sprintf("%x", key.E),
 			"timestamp":     "1700000000000",
-		})
+		}})
 	})
 
-	mux.HandleFunc("/mobilelogin/dologin/", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/IAuthenticationService/BeginAuthSessionViaCredentials/v1/", func(w http.ResponseWriter, r *http.Request) {
 		stub.record(r)
-		_ = r.ParseForm()
 
-		encrypted, err := base64.StdEncoding.DecodeString(r.Form.Get("password"))
+		encrypted, err := base64.StdEncoding.DecodeString(inputString(r, "encrypted_password"))
 		if err != nil {
 			http.Error(w, "bad base64", http.StatusBadRequest)
 			return
 		}
 		//nolint:staticcheck // Mirrors the Steam protocol under test.
 		plaintext, err := rsa.DecryptPKCS1v15(nil, key, encrypted)
-		if err != nil {
-			_ = json.NewEncoder(w).Encode(map[string]any{
-				"success": false, "message": "invalid password",
-			})
+		if err != nil || string(plaintext) != "fixture-password" {
+			w.Header().Set("x-eresult", "5")
+			_ = json.NewEncoder(w).Encode(map[string]any{"response": map[string]any{}})
 			return
 		}
 
-		response := map[string]any{"success": false}
-		switch {
-		case string(plaintext) != "fixture-password":
-			response["message"] = "The account name or password that you have entered is incorrect."
-		case r.Form.Get("twofactorcode") != "PV9M4":
-			response["requires_twofactor"] = true
-			response["message"] = "two-factor code required"
-		default:
-			oauth, _ := json.Marshal(map[string]string{
-				"oauth_token": "fixture-oauth-token",
-				"steamid":     "76561190000000000",
-			})
-			response["success"] = true
-			response["oauth"] = string(oauth)
+		w.Header().Set("x-eresult", "1")
+		_ = json.NewEncoder(w).Encode(map[string]any{"response": map[string]any{
+			"client_id":             "12345678901234567890",
+			"request_id":            base64.StdEncoding.EncodeToString([]byte("fixture-request")),
+			"interval":              1,
+			"allowed_confirmations": []map[string]any{{"confirmation_type": 3}},
+			"steamid":               "76561190000000000",
+		}})
+	})
+
+	mux.HandleFunc("/IAuthenticationService/UpdateAuthSessionWithSteamGuardCode/v1/", func(w http.ResponseWriter, r *http.Request) {
+		stub.record(r)
+		if inputString(r, "code") != "PV9M4" || inputFloat(r, "code_type") != 3 {
+			w.Header().Set("x-eresult", "65")
+			_ = json.NewEncoder(w).Encode(map[string]any{"response": map[string]any{}})
+			return
 		}
-		_ = json.NewEncoder(w).Encode(response)
+		stub.mu.Lock()
+		stub.guardOK = true
+		stub.mu.Unlock()
+		w.Header().Set("x-eresult", "1")
+		_ = json.NewEncoder(w).Encode(map[string]any{"response": map[string]any{}})
+	})
+
+	mux.HandleFunc("/IAuthenticationService/PollAuthSessionStatus/v1/", func(w http.ResponseWriter, r *http.Request) {
+		stub.record(r)
+		stub.mu.Lock()
+		guardOK := stub.guardOK
+		stub.mu.Unlock()
+		w.Header().Set("x-eresult", "1")
+		if !guardOK {
+			_ = json.NewEncoder(w).Encode(map[string]any{"response": map[string]any{}})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"response": map[string]any{
+			"access_token":  "fixture-oauth-token",
+			"refresh_token": "fixture-refresh-token",
+			"account_name":  "fixture-user",
+		}})
+	})
+
+	mux.HandleFunc("/IAuthenticationService/GenerateAccessTokenForApp/v1/", func(w http.ResponseWriter, r *http.Request) {
+		stub.record(r)
+		if inputString(r, "refresh_token") != "fixture-refresh-token" {
+			w.Header().Set("x-eresult", "15")
+			_ = json.NewEncoder(w).Encode(map[string]any{"response": map[string]any{}})
+			return
+		}
+		w.Header().Set("x-eresult", "1")
+		_ = json.NewEncoder(w).Encode(map[string]any{"response": map[string]any{
+			"access_token":  "fixture-oauth-token",
+			"refresh_token": "fixture-refresh-token",
+		}})
 	})
 
 	mux.HandleFunc("/IMobileAuthService/GetWGToken/v0001", func(w http.ResponseWriter, r *http.Request) {
@@ -180,6 +224,36 @@ func (s *stubServer) find(path string) (recordedRequest, bool) {
 	return recordedRequest{}, false
 }
 
+// inputJSON decodes the input_json form field of a request.
+func inputJSON(r *http.Request) map[string]any {
+	_ = r.ParseForm()
+	var input map[string]any
+	_ = json.Unmarshal([]byte(r.Form.Get("input_json")), &input)
+	return input
+}
+
+// inputString returns a string field of a request's input_json.
+func inputString(r *http.Request, key string) string {
+	value, _ := inputJSON(r)[key].(string)
+	return value
+}
+
+// inputFloat returns a numeric field of a request's input_json.
+func inputFloat(r *http.Request, key string) float64 {
+	value, _ := inputJSON(r)[key].(float64)
+	return value
+}
+
+// recordedInput decodes the input_json of a recorded request.
+func recordedInput(t *testing.T, request recordedRequest) map[string]any {
+	t.Helper()
+	var input map[string]any
+	if err := json.Unmarshal([]byte(request.form["input_json"]), &input); err != nil {
+		t.Fatalf("decoding recorded input_json: %v", err)
+	}
+	return input
+}
+
 const mobileConfHTML = `<html><body><div class="mobileconf_list">
 <div class="mobileconf_list_entry" data-confid="111" data-key="222" data-type="2">
 <img src="https://cdn.example/item1.png">
@@ -221,25 +295,70 @@ func TestLoginSuccess(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Login: %v", err)
 	}
-	if result.SteamID != "76561190000000000" || result.AccessToken != "fixture-oauth-token" {
+	if result.SteamID != "76561190000000000" ||
+		result.AccessToken != "fixture-oauth-token" ||
+		result.RefreshToken != "fixture-refresh-token" {
 		t.Errorf("login result = %+v", result)
 	}
 
-	dologin, ok := stub.find("/mobilelogin/dologin/")
+	keyRequest, ok := stub.find("/IAuthenticationService/GetPasswordRSAPublicKey/v1/")
 	if !ok {
-		t.Fatal("dologin request missing")
+		t.Fatal("RSA key request missing")
 	}
-	if dologin.form["donotache"] == "" {
-		t.Error("donotache field missing")
+	if !strings.Contains(keyRequest.query, "account_name=fixture-user") {
+		t.Errorf("RSA key query = %q", keyRequest.query)
 	}
-	if dologin.form["oauth_client_id"] != "DE45CD61" {
-		t.Errorf("oauth_client_id = %q", dologin.form["oauth_client_id"])
+
+	beginRequest, ok := stub.find("/IAuthenticationService/BeginAuthSessionViaCredentials/v1/")
+	if !ok {
+		t.Fatal("begin auth session request missing")
 	}
-	if dologin.form["twofactorcode"] != "PV9M4" {
-		t.Errorf("twofactorcode = %q", dologin.form["twofactorcode"])
+	begin := recordedInput(t, beginRequest)
+	if begin["account_name"] != "fixture-user" {
+		t.Errorf("account_name = %v", begin["account_name"])
 	}
-	if dologin.form["username"] != "fixture-user" {
-		t.Errorf("username = %q", dologin.form["username"])
+	if begin["platform_type"] != float64(3) {
+		t.Errorf("platform_type = %v, want 3 (mobile app)", begin["platform_type"])
+	}
+	if begin["website_id"] != "Mobile" {
+		t.Errorf("website_id = %v", begin["website_id"])
+	}
+	if begin["remember_login"] != true {
+		t.Errorf("remember_login = %v", begin["remember_login"])
+	}
+	if begin["encryption_timestamp"] != "1700000000000" {
+		t.Errorf("encryption_timestamp = %v", begin["encryption_timestamp"])
+	}
+	if begin["encrypted_password"] == "" {
+		t.Error("encrypted_password missing")
+	}
+	device, _ := begin["device_details"].(map[string]any)
+	if device["device_friendly_name"] == "" {
+		t.Errorf("device_details = %v", begin["device_details"])
+	}
+
+	updateRequest, ok := stub.find("/IAuthenticationService/UpdateAuthSessionWithSteamGuardCode/v1/")
+	if !ok {
+		t.Fatal("Steam Guard code request missing")
+	}
+	update := recordedInput(t, updateRequest)
+	if update["code"] != "PV9M4" || update["code_type"] != float64(3) {
+		t.Errorf("update input = %v", update)
+	}
+	if update["client_id"] != "12345678901234567890" {
+		t.Errorf("client_id = %v", update["client_id"])
+	}
+
+	pollRequest, ok := stub.find("/IAuthenticationService/PollAuthSessionStatus/v1/")
+	if !ok {
+		t.Fatal("poll request missing")
+	}
+	poll := recordedInput(t, pollRequest)
+	if poll["client_id"] != "12345678901234567890" {
+		t.Errorf("poll client_id = %v", poll["client_id"])
+	}
+	if poll["request_id"] != base64.StdEncoding.EncodeToString([]byte("fixture-request")) {
+		t.Errorf("poll request_id = %v", poll["request_id"])
 	}
 }
 
@@ -369,13 +488,31 @@ func TestRefreshSession(t *testing.T) {
 	}
 }
 
-func TestParseOAuthString(t *testing.T) {
-	steamID, token, err := parseOAuthString(`{"oauth_token":"tok","steamid":"123"}`)
-	if err != nil || steamID != "123" || token != "tok" {
-		t.Errorf("parseOAuthString = %q/%q/%v", steamID, token, err)
+// TestRefreshSessionRenewsAccessTokenFromRefreshToken pins that a stored
+// refresh token replaces a missing or expired access token before the
+// mobile session is validated.
+func TestRefreshSessionRenewsAccessTokenFromRefreshToken(t *testing.T) {
+	stub := newStubServer(t)
+	client := New(Config{CommunityURL: stub.server.URL, APIURL: stub.server.URL})
+	client.SetAccount(Account{
+		SteamID:        "76561190000000000",
+		RefreshToken:   "fixture-refresh-token",
+		IdentitySecret: identitySecret,
+	})
+
+	if err := client.RefreshSession(context.Background()); err != nil {
+		t.Fatalf("RefreshSession: %v", err)
 	}
-	if _, _, err := parseOAuthString("not json"); err == nil {
-		t.Error("invalid oauth string unexpectedly parsed")
+	if got := client.Account().AccessToken; got != "fixture-oauth-token" {
+		t.Errorf("renewed access token = %q, want fixture-oauth-token", got)
+	}
+	request, ok := stub.find("/IAuthenticationService/GenerateAccessTokenForApp/v1/")
+	if !ok {
+		t.Fatal("access token renewal request missing")
+	}
+	input := recordedInput(t, request)
+	if input["refresh_token"] != "fixture-refresh-token" {
+		t.Errorf("refresh_token = %v", input["refresh_token"])
 	}
 }
 

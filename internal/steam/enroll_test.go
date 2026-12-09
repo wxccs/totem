@@ -43,14 +43,14 @@ func newEnrollStub(t *testing.T) *enrollStub {
 	stub := &enrollStub{private: key, forms: map[string][]map[string]string{}}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/mobilelogin/getrsakey", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/IAuthenticationService/GetPasswordRSAPublicKey/v1/", func(w http.ResponseWriter, r *http.Request) {
 		stub.record(r)
-		_ = json.NewEncoder(w).Encode(map[string]any{
-			"success":       true,
+		w.Header().Set("x-eresult", "1")
+		_ = json.NewEncoder(w).Encode(map[string]any{"response": map[string]any{
 			"publickey_mod": hex.EncodeToString(key.N.Bytes()),
 			"publickey_exp": fmt.Sprintf("%x", key.E),
 			"timestamp":     "1700000000000",
-		})
+		}})
 	})
 	mux.HandleFunc("/ITwoFactorService/AddAuthenticator/v0001", func(w http.ResponseWriter, r *http.Request) {
 		stub.record(r)
@@ -99,8 +99,9 @@ func newEnrollStub(t *testing.T) *enrollStub {
 		stub.record(r)
 		_ = json.NewEncoder(w).Encode(map[string]any{"has_phone": true})
 	})
-	mux.HandleFunc("/mobilelogin/dologin/", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/IAuthenticationService/BeginAuthSessionViaCredentials/v1/", func(w http.ResponseWriter, r *http.Request) {
 		stub.record(r)
+		// Steam's risk-control answers have null bodies.
 		_, _ = w.Write([]byte("null"))
 	})
 

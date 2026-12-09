@@ -25,10 +25,11 @@ import (
 
 // steamSession is the persisted subset of the Steam session state.
 type steamSession struct {
-	SteamID     string `json:"steamid"`
-	OAuthToken  string `json:"oauthtoken"`
-	ConfAction  string `json:"conf_action,omitempty"`
-	ConfMinutes int    `json:"conf_minutes,omitempty"`
+	SteamID      string `json:"steamid"`
+	OAuthToken   string `json:"oauthtoken"`
+	RefreshToken string `json:"refresh_token,omitempty"`
+	ConfAction   string `json:"conf_action,omitempty"`
+	ConfMinutes  int    `json:"conf_minutes,omitempty"`
 }
 
 // steamDialogState is the trade-confirmation dialog state.
@@ -118,6 +119,7 @@ func (a *App) configureSteamClient(auth *vault.Authenticator) {
 	}
 	account.SteamID = session.SteamID
 	account.AccessToken = session.OAuthToken
+	account.RefreshToken = session.RefreshToken
 
 	a.steamClient.SetAccount(account)
 }
@@ -162,6 +164,7 @@ func (a *App) steamLogin() {
 	a.steamDlg.status = i18n.T("steam.loggingIn")
 
 	remember := a.steamDlg.remember
+	manualCode := strings.TrimSpace(a.steamDlg.twoFactor)
 	authCopy := auth
 
 	a.runSteamAsync(func() {
@@ -169,6 +172,9 @@ func (a *App) steamLogin() {
 		defer cancel()
 
 		result, err := a.steamClient.Login(ctx, username, password, func() (string, error) {
+			if manualCode != "" {
+				return manualCode, nil
+			}
 			return otp.Steam(authCopy.Secret, time.Now().UnixMilli(), steamDiffOf(authCopy))
 		})
 		if err != nil {
@@ -230,10 +236,11 @@ func (a *App) persistSteamSession(result *steam.LoginResult) {
 		auth.Extras.Steam = &vault.SteamExtras{}
 	}
 	session := steamSession{
-		SteamID:     result.SteamID,
-		OAuthToken:  result.AccessToken,
-		ConfAction:  a.steamDlg.pollAction,
-		ConfMinutes: int(a.steamDlg.pollMinutes),
+		SteamID:      result.SteamID,
+		OAuthToken:   result.AccessToken,
+		RefreshToken: result.RefreshToken,
+		ConfAction:   a.steamDlg.pollAction,
+		ConfMinutes:  int(a.steamDlg.pollMinutes),
 	}
 	data, err := json.Marshal(session)
 	if err != nil {
@@ -482,8 +489,9 @@ func (a *App) viewSteamPolling(c *myui.Context, dlg *steamDialogState) {
 			a.settings.Steam.PollAction = dlg.pollAction
 			a.saveSettings()
 			a.persistSteamSession(&steam.LoginResult{
-				SteamID:     a.steamClient.Account().SteamID,
-				AccessToken: a.steamClient.Account().AccessToken,
+				SteamID:      a.steamClient.Account().SteamID,
+				AccessToken:  a.steamClient.Account().AccessToken,
+				RefreshToken: a.steamClient.Account().RefreshToken,
 			})
 		}
 	})
@@ -605,6 +613,7 @@ func (a *App) configureSteamClientWith(client *steam.Client, auth *vault.Authent
 	client.SetAccount(steam.Account{
 		SteamID:        session.SteamID,
 		AccessToken:    session.OAuthToken,
+		RefreshToken:   session.RefreshToken,
 		IdentitySecret: steamData.IdentitySecret,
 		DeviceID:       auth.Extras.Steam.DeviceID,
 		ServerTimeDiff: auth.Extras.Steam.ServerTimeDiff,

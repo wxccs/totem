@@ -5,36 +5,58 @@ Translated from section 11 of the totem master prompt (decision date
 
 ## 1. Login (for an already imported Steam authenticator)
 
-1. Preset cookies: `mobileClientVersion=3067969+(2.1.3)`,
-   `mobileClient=android`, `Steam_Language=english`; UA = the Android
-   Nexus 4 string; Header `X-Requested-With:
-   com.valvesoftware.android.steam.community`.
-2. `POST https://steamcommunity.com/mobilelogin/getrsakey` (body:
-   `username=`) → JSON `publickey_mod` (hex), `publickey_exp` (hex),
-   `timestamp`.
+Steam retired the legacy OAuth response of `mobilelogin/dologin`: the
+endpoint now answers `success=true, login_complete=true` without an
+`oauth` field (verified against live Steam on 2026-12-10), so login
+uses the unified `IAuthenticationService` Web API that the official
+mobile app and SteamKit-based tools use.
+
+1. Calls go to
+   `https://api.steampowered.com/IAuthenticationService/<Method>/v1/`
+   (`<Method>` is the method below, without the service prefix). GET
+   methods take named query parameters; POST methods take the request
+   message as JSON in the `input_json` form field with **snake_case**
+   field names. Every response is `{"response": {...}}` and its status
+   is the `x-eresult` header: 1 OK, 5 invalid password, 65/71
+   invalid/expired Steam Guard code, 84/87 rate limited, 85 two-factor
+   required, 15/27 rejected/expired. Empty or `null` bodies are Steam
+   risk control.
+2. `GET GetPasswordRSAPublicKey/v1/?account_name=` → response
+   `publickey_mod` (hex), `publickey_exp` (hex), `timestamp`.
 3. Encrypt the password with **RSA PKCS#1 v1.5** → Base64.
-4. `POST https://steamcommunity.com/mobilelogin/dologin/` with fields:
-   `password, username, twofactorcode(= code computed now by this
-   authenticator), emailauth, captchagid, captcha_text, emailsteamid,
-   rsatimestamp, remember_login=false, oauth_client_id=DE45CD61,
-   oauth_scope=read_profile write_profile read_client write_client,
-   donotache(=epoch milliseconds)` (the field name `donotache` is copied
-   literally).
-5. Branches: `captcha_needed` (image
-   `https://steamcommunity.com/public/captcha.php?gid=`) /
-   `emailauth_needed` / `requires_twofactor` / `login_complete` + `oauth`
-   (a **JSON-embedded string**; extract `oauth_token` and `steamid`).
-6. Login failure/risk control → clear error copy + retry; implement per
-   spec, degrade gracefully and prompt when Steam's modern risk control
-   intervenes.
+4. `POST BeginAuthSessionViaCredentials/v1/` with fields: `account_name`,
+   `encrypted_password`, `encryption_timestamp` (step 2's timestamp),
+   `remember_login=true`, `platform_type=3` (MobileApp),
+   `persistence=1` (persistent), `website_id="Mobile"`,
+   `device_details {device_friendly_name, platform_type=3,
+   os_type=-500 (Android 9), gaming_device_type=1}`, `language=0`,
+   `qos_level=2`. Response: `client_id` (uint64), `request_id` (base64
+   bytes), `interval` (seconds), `steamid`, `allowed_confirmations[]
+   {confirmation_type}`.
+5. For a confirmation with `confirmation_type=3` (DeviceCode) or 2
+   (EmailCode), submit the current Steam Guard code with `POST
+   UpdateAuthSessionWithSteamGuardCode/v1/` (`client_id`, `steamid`,
+   `code`, `code_type`). A code typed into the login form overrides the
+   locally generated one. Device/email confirmations (4/5) are approved
+   outside this app and need no code.
+6. `POST PollAuthSessionStatus/v1/` (`client_id`, `request_id`) every
+   `interval` seconds until an `access_token` and/or `refresh_token`
+   arrives. An access token is a JWT valid about 24 hours; when Steam
+   returns only a refresh token, `POST GenerateAccessTokenForApp/v1/`
+   (`refresh_token`, `steamid`, `renewal_type=0`, current access token
+   as the `access_token` query parameter) fetches the access token.
+7. Login failure/risk control → clear error copy + retry; degrade
+   gracefully and prompt when Steam's risk control intervenes.
 
 ## 2. Session keep-alive
 
 `POST https://api.steampowered.com/IMobileAuthService/GetWGToken/v0001`
 (`access_token`) → `steamLogin = "{steamid}||{token}"`,
 `steamLoginSecure = "{steamid}||{token_secure}"` written as cookies;
-refresh only at startup and on error, no fixed heartbeat. Single-account
-serial requests (mutual exclusion).
+refresh only at startup and on error, no fixed heartbeat. If the call
+fails and a refresh token is stored, renew the access token through
+`GenerateAccessTokenForApp` and retry once. Single-account serial
+requests (mutual exclusion).
 
 ## 3. Confirmation operations
 
@@ -70,9 +92,9 @@ on failure keep the old value and do not retry for 60 minutes.
 - New-confirmation notification (beeep/in-app Toast) click → open the
   confirmation window.
 - **Remember login**: username/password are never stored; `sessionData`
-  stores `{steamid, cookies(string), oauthtoken, confs{duration, action,
-  ids}}` in vault extras.steam.sessionData; logout = clear everything +
-  `ISteamWebUserPresenceOAuth/Logoff/v0001`.
+  stores `{steamid, oauthtoken, refresh_token, conf_action,
+  conf_minutes}` in vault extras.steam.sessionData; logout = clear
+  everything + `ISteamWebUserPresenceOAuth/Logoff/v0001`.
 
 ## 6. UI
 
