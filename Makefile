@@ -42,7 +42,7 @@ run: build
 	./bin/$(BINARY)
 
 tools:
-	go install github.com/google/go-licenses@latest
+	go install github.com/google/go-licenses/v2@v2.0.1
 
 clean:
 	rm -rf bin dist

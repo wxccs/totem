@@ -67,8 +67,10 @@ the allow-list as the final gate.
   cgo-dependent GUI/platform code that cannot cross-compile, native
   runners will be added per platform and this decision updated.
 - **2026-12-09 — Toolchain pinning.** Go version comes from `go.mod`
-  (`go-version-file`); golangci-lint is pinned to v2.15.0 in CI to match
-  the local toolchain.
+  (`go-version-file`). CI pins current releases: actions/checkout v7.0.1,
+  actions/setup-go v7.1.0, golangci-lint-action v9.3.0, golangci-lint
+  v2.15.0, go-licenses v2.0.1. These were the latest available releases
+  when pinned and should be refreshed together.
 - **2026-12-09 — Repository object format.** The GitHub repository
   `wxccs/totem` uses the SHA-256 object format, so the local repository
   was re-initialized with `git init --object-format=sha256`. CI must use
