@@ -362,19 +362,25 @@ func (a *App) viewSteamDialog(c *myui.Context) {
 
 // viewSteamLogin renders the login form.
 func (a *App) viewSteamLogin(c *myui.Context, dlg *steamDialogState) {
+	submit := func() {
+		if !dlg.busy {
+			a.steamLogin()
+		}
+	}
+
 	myui.Column(c).Gap(8).Children(func() {
 		display.Text(c, i18n.T("steam.loginHint"), display.TextProps{
 			Type: display.TextSecondary, FontSize: 12,
 		})
 		field.Input(c, &dlg.username, field.InputProps{
 			Placeholder: i18n.T("steam.username"),
-		})
+		}).AutoFocus().OnSubmit(submit)
 		field.InputPassword(c, &dlg.password, field.InputProps{
 			Placeholder: i18n.T("steam.password"),
-		})
+		}).OnSubmit(submit)
 		field.Input(c, &dlg.twoFactor, field.InputProps{
 			Placeholder: i18n.T("steam.twoFactorHint"),
-		})
+		}).OnSubmit(submit)
 		myui.Row(c).AlignItems(myui.Center).Children(func() {
 			display.Text(c, i18n.T("steam.remember"), display.TextProps{}).Grow(1)
 			choice.Checkbox(c, &dlg.remember, "", choice.CheckboxProps{})

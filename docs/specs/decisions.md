@@ -370,4 +370,6 @@ the allow-list as the final gate.
   access token plus long-lived refresh token are both persisted in
   `sessionData`; session refresh renews the access token when
   `GetWGToken` fails. A Steam Guard code typed into the login form now
-  overrides the locally generated one.
+  overrides the locally generated one, and pressing Enter in any field
+  submits the form (the username field is focused when the dialog
+  opens).
