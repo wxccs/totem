@@ -95,7 +95,7 @@ func (a *App) trayMenu() *mygo.Menu {
 		}},
 		mygo.Separator(),
 		{ID: "about", Label: i18n.T("tray.about"), Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
-			_ = notify.Show(i18n.T("app.title"), i18n.T("tray.aboutBody"), nil)
+			a.aboutOpen = true
 		}},
 		{ID: "quit", Label: i18n.T("tray.quit"), Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
 			mygo.App.Quit()

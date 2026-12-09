@@ -194,5 +194,14 @@
   "wizard.details.iconCustom": "自定义图片…",
   "icon.choose": "选择图片…",
   "icon.error": "图片无法读取或超过 512 KB。",
-  "row.edit": "编辑…"
+  "row.edit": "编辑…",
+  "about.title": "关于 Totem",
+  "about.tagline": "跨平台双因素认证器",
+  "about.version": "版本",
+  "about.commit": "提交",
+  "about.buildTime": "构建时间",
+  "about.goVersion": "Go 版本",
+  "about.platform": "平台",
+  "about.license": "许可证",
+  "about.copyright": "版权"
 }

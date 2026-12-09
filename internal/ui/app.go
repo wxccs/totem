@@ -45,6 +45,9 @@ type Config struct {
 	ConfigPath string
 	Minimize   bool
 	Version    string
+	Commit     string
+	BuildTime  string
+	BuildEnv   string
 }
 
 // App holds the UI state that lives between frames.
@@ -112,6 +115,12 @@ type App struct {
 	hotkeyAction string
 	hotkeyError  string
 
+	version   string
+	commit    string
+	buildTime string
+	buildEnv  string
+	aboutOpen bool
+
 	now            time.Time
 	lastAutoCode   map[string]string
 	lockedPayloads map[string]*vault.LockedPayload
@@ -158,6 +167,10 @@ func Run(cfg Config) error {
 		lastAutoCode:   map[string]string{},
 		lockedPayloads: map[string]*vault.LockedPayload{},
 		bgResults:      make(chan func(), 32),
+		version:        defaultString(cfg.Version, "dev"),
+		commit:         defaultString(cfg.Commit, "unknown"),
+		buildTime:      defaultString(cfg.BuildTime, "unknown"),
+		buildEnv:       defaultString(cfg.BuildEnv, "unknown"),
 		steamPollers:   map[string]*steam.Poller{},
 		steamPollStop:  make(chan struct{}),
 	}
@@ -336,6 +349,7 @@ func (a *App) view(c *myui.Context) {
 	a.viewHotkeyDialog(c)
 	a.viewSteamDialog(c)
 	a.viewDataFlowDialog(c)
+	a.viewAbout(c)
 }
 
 // viewStartup renders the vault unlock or creation modal.
@@ -466,6 +480,11 @@ func (a *App) viewTopBar(c *myui.Context) {
 				a.saveSettings()
 			}
 
+			if action.ActionIcon(c, lucide.Info(), action.ActionIconProps{
+				Title: i18n.T("about.title"),
+			}).Clicked() {
+				a.aboutOpen = true
+			}
 			if action.ActionIcon(c, lucide.Settings(), action.ActionIconProps{
 				Title: i18n.T("app.settings"),
 			}).Clicked() {

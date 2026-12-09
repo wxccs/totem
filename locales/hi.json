@@ -194,5 +194,14 @@
   "wizard.details.iconCustom": "कस्टम छवि…",
   "icon.choose": "छवि चुनें…",
   "icon.error": "छवि पढ़ी नहीं जा सकी या 512 KB से बड़ी है।",
-  "row.edit": "संपादित करें…"
+  "row.edit": "संपादित करें…",
+  "about.title": "Totem के बारे में",
+  "about.tagline": "क्रॉस-प्लेटफ़ॉर्म दो-कारक प्रमाणक",
+  "about.version": "संस्करण",
+  "about.commit": "कमिट",
+  "about.buildTime": "बिल्ड समय",
+  "about.goVersion": "Go संस्करण",
+  "about.platform": "प्लेटफ़ॉर्म",
+  "about.license": "लाइसेंस",
+  "about.copyright": "कॉपीराइट"
 }

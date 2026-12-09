@@ -91,6 +91,13 @@ the allow-list as the final gate.
   embedded assets under `assets/fonts/` with their OFL texts; OFL-1.1 is
   accepted for bundled font assets at the user's request while the Go
   dependency allow-list stays unchanged.
+- **2026-12-09 — About dialog.** An About dialog, opened from the top
+  bar's info action and the tray menu, shows the Totem logo, product
+  name and tagline, version, short commit hash (seven characters), build
+  time, Go version, build environment, the MIT license and the
+  copyright line. The build metadata is injected by `-ldflags` and
+  passed from `cmd/totem` through `ui.Config` so the dialog and
+  `totem -v` agree.
 - **2026-12-09 — Release automation.** Pushing a `vX.Y.Z` tag runs
   `.github/workflows/release.yml`, which builds Linux/amd64, macOS/arm64
   and Windows/amd64 and publishes one GitHub release with:

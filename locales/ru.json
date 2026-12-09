@@ -194,5 +194,14 @@
   "wizard.details.iconCustom": "Своё изображение…",
   "icon.choose": "Выбрать изображение…",
   "icon.error": "Не удалось прочитать изображение или его размер больше 512 КБ.",
-  "row.edit": "Изменить…"
+  "row.edit": "Изменить…",
+  "about.title": "О Totem",
+  "about.tagline": "Кроссплатформенный двухфакторный аутентификатор",
+  "about.version": "Версия",
+  "about.commit": "Коммит",
+  "about.buildTime": "Время сборки",
+  "about.goVersion": "Версия Go",
+  "about.platform": "Платформа",
+  "about.license": "Лицензия",
+  "about.copyright": "Авторские права"
 }

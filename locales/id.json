@@ -194,5 +194,14 @@
   "wizard.details.iconCustom": "Gambar khusus…",
   "icon.choose": "Pilih gambar…",
   "icon.error": "Gambar tidak dapat dibaca atau lebih besar dari 512 KB.",
-  "row.edit": "Edit…"
+  "row.edit": "Edit…",
+  "about.title": "Tentang Totem",
+  "about.tagline": "Autentikator dua faktor lintas platform",
+  "about.version": "Versi",
+  "about.commit": "Commit",
+  "about.buildTime": "Waktu build",
+  "about.goVersion": "Versi Go",
+  "about.platform": "Platform",
+  "about.license": "Lisensi",
+  "about.copyright": "Hak cipta"
 }

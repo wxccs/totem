@@ -40,6 +40,9 @@ func NewRootCmd(logger *slog.Logger) *cobra.Command {
 				ConfigPath: opts.configPath,
 				Minimize:   opts.minimize,
 				Version:    buildVersion,
+				Commit:     buildCommit,
+				BuildTime:  buildTime,
+				BuildEnv:   buildEnv,
 			})
 		},
 	}

@@ -194,5 +194,14 @@
   "wizard.details.iconCustom": "কাস্টম ছবি…",
   "icon.choose": "ছবি বেছে নিন…",
   "icon.error": "ছবিটি পড়া যায়নি বা 512 KB-এর বেশি।",
-  "row.edit": "সম্পাদনা…"
+  "row.edit": "সম্পাদনা…",
+  "about.title": "Totem সম্পর্কে",
+  "about.tagline": "ক্রস-প্ল্যাটফর্ম দুই-ফ্যাক্টর প্রমাণক",
+  "about.version": "সংস্করণ",
+  "about.commit": "কমিট",
+  "about.buildTime": "বিল্ড সময়",
+  "about.goVersion": "Go সংস্করণ",
+  "about.platform": "প্ল্যাটফর্ম",
+  "about.license": "লাইসেন্স",
+  "about.copyright": "কপিরাইট"
 }

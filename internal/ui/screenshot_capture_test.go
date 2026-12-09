@@ -90,6 +90,14 @@ func TestCaptureUIScreenshots(t *testing.T) {
 	capture("09-data-import")
 	app.dataFlow = dataFlowState{}
 
+	app.version = "1.0.0"
+	app.commit = "abcdef1234567890"
+	app.buildTime = "2026-12-09T00:00:00Z"
+	app.buildEnv = "darwin/arm64"
+	app.aboutOpen = true
+	capture("11-about")
+	app.aboutOpen = false
+
 	// Narrow window: the hidden-code placeholder must stay on one line.
 	narrowTester := myui.NewTester(app.view, 720, 640)
 	narrowTester.Frame()

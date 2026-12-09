@@ -194,5 +194,14 @@
   "wizard.details.iconCustom": "اپنی تصویر…",
   "icon.choose": "تصویر منتخب کریں…",
   "icon.error": "تصویر پڑھی نہیں جا سکی یا 512 KB سے بڑی ہے۔",
-  "row.edit": "ترمیم کریں…"
+  "row.edit": "ترمیم کریں…",
+  "about.title": "Totem کے بارے میں",
+  "about.tagline": "کراس پلیٹ فارم دو عنصری تصدیق کنندہ",
+  "about.version": "ورژن",
+  "about.commit": "کمٹ",
+  "about.buildTime": "بلڈ وقت",
+  "about.goVersion": "Go ورژن",
+  "about.platform": "پلیٹ فارم",
+  "about.license": "لائسنس",
+  "about.copyright": "کاپی رائٹ"
 }

@@ -194,5 +194,14 @@
   "wizard.details.iconCustom": "Eigenes Bild…",
   "icon.choose": "Bild auswählen…",
   "icon.error": "Das Bild konnte nicht gelesen werden oder ist größer als 512 KB.",
-  "row.edit": "Bearbeiten…"
+  "row.edit": "Bearbeiten…",
+  "about.title": "Über Totem",
+  "about.tagline": "Plattformübergreifender Zwei-Faktor-Authentifikator",
+  "about.version": "Version",
+  "about.commit": "Commit",
+  "about.buildTime": "Build-Zeit",
+  "about.goVersion": "Go-Version",
+  "about.platform": "Plattform",
+  "about.license": "Lizenz",
+  "about.copyright": "Copyright"
 }

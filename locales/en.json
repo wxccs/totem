@@ -194,5 +194,14 @@
   "wizard.details.iconCustom": "Custom image…",
   "icon.choose": "Choose image…",
   "icon.error": "The image could not be read or is larger than 512 KB.",
-  "row.edit": "Edit…"
+  "row.edit": "Edit…",
+  "about.title": "About Totem",
+  "about.tagline": "Cross-platform two-factor authenticator",
+  "about.version": "Version",
+  "about.commit": "Commit",
+  "about.buildTime": "Build time",
+  "about.goVersion": "Go version",
+  "about.platform": "Platform",
+  "about.license": "License",
+  "about.copyright": "Copyright"
 }

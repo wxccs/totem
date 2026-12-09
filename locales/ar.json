@@ -194,5 +194,14 @@
   "wizard.details.iconCustom": "صورة مخصصة…",
   "icon.choose": "اختيار صورة…",
   "icon.error": "تعذّرت قراءة الصورة أو أنها أكبر من 512 كيلوبايت.",
-  "row.edit": "تعديل…"
+  "row.edit": "تعديل…",
+  "about.title": "حول Totem",
+  "about.tagline": "مصادقة ثنائية عبر الأنظمة",
+  "about.version": "الإصدار",
+  "about.commit": "الالتزام",
+  "about.buildTime": "وقت البناء",
+  "about.goVersion": "إصدار Go",
+  "about.platform": "المنصة",
+  "about.license": "الترخيص",
+  "about.copyright": "حقوق النشر"
 }

@@ -400,3 +400,29 @@ func TestInitialWindowPosition(t *testing.T) {
 		t.Errorf("saved position = %+v", point)
 	}
 }
+
+func TestAboutDialogShowsBuildInfo(t *testing.T) {
+	i18n.SetLanguage("en")
+	t.Cleanup(func() { i18n.SetLanguage("en") })
+
+	app := testViewApp(t)
+	app.version = "1.0.0"
+	app.commit = "abcdef1234567890"
+	app.buildTime = "2026-12-09T00:00:00Z"
+	app.buildEnv = "linux/amd64"
+	app.aboutOpen = true
+
+	tester := myui.NewTester(app.view, 960, 720)
+	tester.Frame()
+	tester.Advance(600 * time.Millisecond)
+	tester.Frame()
+
+	for _, want := range []string{
+		"1.0.0", "abcdef1", "2026-12-09T00:00:00Z", "linux/amd64", "MIT",
+		"© 2026 The wxccs Team",
+	} {
+		if !tester.HasText(want) {
+			t.Errorf("about dialog missing %q; texts: %v", want, tester.Texts())
+		}
+	}
+}

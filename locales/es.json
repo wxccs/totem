@@ -194,5 +194,14 @@
   "wizard.details.iconCustom": "Imagen personalizada…",
   "icon.choose": "Elegir imagen…",
   "icon.error": "No se pudo leer la imagen o supera los 512 KB.",
-  "row.edit": "Editar…"
+  "row.edit": "Editar…",
+  "about.title": "Acerca de Totem",
+  "about.tagline": "Autenticador de dos factores multiplataforma",
+  "about.version": "Versión",
+  "about.commit": "Commit",
+  "about.buildTime": "Fecha de compilación",
+  "about.goVersion": "Versión de Go",
+  "about.platform": "Plataforma",
+  "about.license": "Licencia",
+  "about.copyright": "Copyright"
 }
