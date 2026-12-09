@@ -7,6 +7,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/wxccs/totem/internal/logging"
+	totemui "github.com/wxccs/totem/internal/ui"
 )
 
 // options holds global flag values shared by all subcommands.
@@ -34,7 +35,11 @@ func NewRootCmd(logger *slog.Logger) *cobra.Command {
 				_, err := fmt.Fprintln(cmd.OutOrStdout(), currentVersionInfo().String())
 				return err
 			}
-			return cmd.Help()
+			return totemui.Run(totemui.Config{
+				Logger:     logger,
+				ConfigPath: opts.configPath,
+				Minimize:   opts.minimize,
+			})
 		},
 	}
 
