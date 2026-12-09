@@ -86,11 +86,14 @@ the allow-list as the final gate.
   first returned `requires_twofactor=true` for codes in the -30s/0/+30s
   windows, then empty/null bodies (risk control). Code generation was
   cross-checked against an independent Python implementation and
-  matches exactly, so the likely cause is a stale shared_secret in the
-  supplied credentials (the account was re-enrolled) or Steam's
-  automated-login risk control. The client maps opaque null/empty
-  responses to `ErrSteamRejected` with a guiding UI message. No further
-  login attempts were made to avoid lockout, and no enrollment was run
+  matches exactly. A manual browser login through the same proxy then
+  succeeded: the sign-in page accepted the username and password, and
+  the Steam Guard code generated from the file's shared secret was
+  accepted, reaching the account's profile page. The credentials and
+  the shared secret are therefore valid, and the mobile `dologin`
+  rejection is Steam risk control on the API path from this network,
+  not a stale secret. The client maps opaque null/empty responses to
+  `ErrSteamRejected` with a guiding UI message. No enrollment was run
   against the real account.
 - **2026-12-09 — Steam protocol implementation.** The Steam client is
   implemented from the written spec with configurable base URLs so the
