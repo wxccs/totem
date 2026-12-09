@@ -93,8 +93,11 @@ the allow-list as the final gate.
   dependency allow-list stays unchanged.
 - **2026-12-09 — Totem logo and product-name capitalization.** The
   project logo (a blue rounded square with a white keyhole standing on a
-  crossbar) is generated reproducibly by `scripts/branding`, which also
-  renders the 256 px preset icon and the monochrome tray glyph. The logo
+  crossbar) is generated reproducibly by `scripts/branding`. The same
+  script renders a circular variant (gradient circle, transparent
+  outside) as the 256 px preset icon, because the logo library shows
+  icons inside circular avatars where the rounded-square corners looked
+  out of place, and the monochrome tray glyph. The logo
   is added to the preset icon library (`totem`) and to the README; the
   tray icon now uses the brand glyph. User-facing product names use
   "Totem" (window title, tray labels, UI strings, README and the

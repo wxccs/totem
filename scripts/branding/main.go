@@ -28,22 +28,34 @@ func main() {
 	}
 }
 
+// backgroundShape selects the badge behind the glyph.
+type backgroundShape int
+
+const (
+	// shapeNone draws the monochrome glyph only, for template icons.
+	shapeNone backgroundShape = iota
+	// shapeRounded draws the rounded-square repository logo.
+	shapeRounded
+	// shapeCircle draws a circular badge for the preset icon library,
+	// where avatars clip their image to a circle.
+	shapeCircle
+)
+
 func run() error {
-	if err := writeLogo("assets/icons/totem-logo.png", 512, true); err != nil {
+	if err := writeLogo("assets/icons/totem-logo.png", 512, shapeRounded); err != nil {
 		return err
 	}
-	if err := writeLogo("assets/icons/presets/totem.png", 256, true); err != nil {
+	if err := writeLogo("assets/icons/presets/totem.png", 256, shapeCircle); err != nil {
 		return err
 	}
-	if err := writeLogo("assets/icons/tray.png", 32, false); err != nil {
+	if err := writeLogo("assets/icons/tray.png", 32, shapeNone); err != nil {
 		return err
 	}
 	return nil
 }
 
-// writeLogo renders the mark at size. With background false it draws the
-// monochrome glyph tray icons use as a template.
-func writeLogo(path string, size int, background bool) error {
+// writeLogo renders the mark at size with the given background shape.
+func writeLogo(path string, size int, shape backgroundShape) error {
 	canvas := image.NewNRGBA(image.Rect(0, 0, size, size))
 	s := float64(size)
 
@@ -54,7 +66,7 @@ func writeLogo(path string, size int, background bool) error {
 				for sx := 0; sx < supersample; sx++ {
 					fx := (float64(x) + (float64(sx)+0.5)/supersample) / s
 					fy := (float64(y) + (float64(sy)+0.5)/supersample) / s
-					cr, cg, cb, ca := sample(fx, fy, background)
+					cr, cg, cb, ca := sample(fx, fy, shape)
 					af := float64(ca)
 					sumR += float64(cr) * af
 					sumG += float64(cg) * af
@@ -91,9 +103,16 @@ func writeLogo(path string, size int, background bool) error {
 }
 
 // sample returns the color at normalized coordinates.
-func sample(x, y float64, background bool) (uint8, uint8, uint8, uint8) {
-	if background {
-		if !insideRoundedRect(x, y, 0.06, 0.06, 0.94, 0.94, 0.22) {
+func sample(x, y float64, shape backgroundShape) (uint8, uint8, uint8, uint8) {
+	if shape != shapeNone {
+		inside := false
+		switch shape {
+		case shapeRounded:
+			inside = insideRoundedRect(x, y, 0.06, 0.06, 0.94, 0.94, 0.22)
+		case shapeCircle:
+			inside = dist(x, y, 0.5, 0.5) <= 0.47
+		}
+		if !inside {
 			return 0, 0, 0, 0
 		}
 		if insideGlyph(x, y) {
