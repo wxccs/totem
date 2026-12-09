@@ -160,5 +160,6 @@
   "steam.done": "Concluído.",
   "steam.newConfirmations": "{count} nova(s) confirmação(ões) de troca aguardando.",
   "steam.failed": "Falha na solicitação ao Steam: {error}",
-  "update.available": "totem {version} está disponível."
+  "update.available": "totem {version} está disponível.",
+  "settings.apply": "Aplicar"
 }

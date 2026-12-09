@@ -160,5 +160,6 @@
   "steam.done": "تم.",
   "steam.newConfirmations": "هناك {count} من تأكيدات التداول الجديدة في الانتظار.",
   "steam.failed": "فشل طلب Steam: {error}",
-  "update.available": "يتوفر totem {version}."
+  "update.available": "يتوفر totem {version}.",
+  "settings.apply": "تطبيق"
 }

@@ -22,17 +22,18 @@ import (
 	"github.com/wxccs/totem/internal/vault"
 )
 
-// viewSettings renders the settings modal.
+// viewSettings renders the settings modal. Apply stores the draft and keeps
+// the dialog open; OK stores the draft and closes the dialog; Cancel, the
+// close button, Escape and a backdrop click discard the draft.
 func (a *App) viewSettings(c *myui.Context) {
 	if !a.settingsOpen {
 		return
 	}
 
-	ok := feedback.Modal(c, &a.settingsOpen, feedback.ModalProps{
-		Title:      i18n.T("settings.title"),
-		Width:      480,
-		OkText:     i18n.T("common.ok"),
-		CancelText: i18n.T("common.cancel"),
+	feedback.Modal(c, &a.settingsOpen, feedback.ModalProps{
+		Title:    i18n.T("settings.title"),
+		Width:    480,
+		NoFooter: true,
 	}, func() {
 		draft := &a.settingsDraft
 		myui.Column(c).Gap(12).Children(func() {
@@ -81,28 +82,47 @@ func (a *App) viewSettings(c *myui.Context) {
 			a.switchField(c, i18n.T("settings.closeToTray"), &draft.CloseToTray)
 			a.switchField(c, i18n.T("settings.autostart"), &draft.Autostart)
 			a.switchField(c, i18n.T("settings.alwaysOnTop"), &draft.AlwaysOnTop)
+
+			myui.Row(c).Gap(8).Justify(myui.End).PaddingTop(8).Children(func() {
+				if action.Button(c, i18n.T("common.cancel"), action.ButtonProps{}).Clicked() {
+					a.settingsOpen = false
+				}
+				if action.Button(c, i18n.T("settings.apply"), action.ButtonProps{}).Clicked() {
+					a.applySettings()
+				}
+				if action.Button(c, i18n.T("common.ok"), action.ButtonProps{Variant: action.Primary}).Clicked() {
+					a.applySettings()
+					a.settingsOpen = false
+				}
+			})
 		})
 	})
+}
 
-	if ok {
-		a.settings = a.settingsDraft
-		applyLanguage(a.settings.Language)
-		applyThemeSource(a.settings.Theme)
-		if a.model != nil {
-			if a.settings.ViewMode == "grouped" {
-				a.modeIndex = 1
-				a.model.SetMode(listrow.ViewGrouped)
-			} else {
-				a.modeIndex = 0
-				a.model.SetMode(listrow.ViewFlat)
-			}
+// applySettings stores the draft settings and applies them to the running app
+// without closing the dialog.
+func (a *App) applySettings() {
+	a.settings = a.settingsDraft
+	applyLanguage(a.settings.Language)
+	if a.model != nil {
+		if a.settings.ViewMode == "grouped" {
+			a.modeIndex = 1
+			a.model.SetMode(listrow.ViewGrouped)
+		} else {
+			a.modeIndex = 0
+			a.model.SetMode(listrow.ViewFlat)
 		}
-		a.saveSettings()
-		a.applyAutostart()
-		a.refreshTray()
-		if a.window != nil {
-			a.window.SetAlwaysOnTop(a.settings.AlwaysOnTop)
-		}
+	}
+	a.saveSettings()
+	if a.headless {
+		return
+	}
+	applyThemeSource(a.settings.Theme)
+	a.applyAutostart()
+	a.refreshTray()
+	if a.window != nil {
+		applyAppLocale(a.settings.Language)
+		a.window.SetAlwaysOnTop(a.settings.AlwaysOnTop)
 	}
 }
 

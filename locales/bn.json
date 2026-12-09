@@ -160,5 +160,6 @@
   "steam.done": "সম্পন্ন।",
   "steam.newConfirmations": "{count}টি নতুন ট্রেড নিশ্চিতকরণ অপেক্ষমাণ।",
   "steam.failed": "Steam অনুরোধ ব্যর্থ: {error}",
-  "update.available": "totem {version} উপলব্ধ।"
+  "update.available": "totem {version} উপলব্ধ।",
+  "settings.apply": "প্রয়োগ করুন"
 }

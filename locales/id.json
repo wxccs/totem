@@ -160,5 +160,6 @@
   "steam.done": "Selesai.",
   "steam.newConfirmations": "{count} konfirmasi perdagangan baru menunggu.",
   "steam.failed": "Permintaan Steam gagal: {error}",
-  "update.available": "totem {version} tersedia."
+  "update.available": "totem {version} tersedia.",
+  "settings.apply": "Terapkan"
 }

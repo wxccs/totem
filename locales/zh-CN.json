@@ -160,5 +160,6 @@
   "steam.done": "已完成。",
   "steam.newConfirmations": "有 {count} 条新的交易确认待处理。",
   "steam.failed": "Steam 请求失败：{error}",
-  "update.available": "totem {version} 已发布。"
+  "update.available": "totem {version} 已发布。",
+  "settings.apply": "应用"
 }

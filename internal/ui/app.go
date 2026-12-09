@@ -113,6 +113,10 @@ type App struct {
 	lockedPayloads map[string]*vault.LockedPayload
 	errorBanner    string
 	updateBanner   string
+
+	// headless skips side effects that need the running MyGo app loop
+	// (theme, tray, autostart, application locale) in unit tests.
+	headless bool
 }
 
 // Run opens the totem window and runs the application loop.
@@ -179,6 +183,7 @@ func Run(cfg Config) error {
 	}
 
 	mygo.App.WhenReady(func() {
+		applyAppLocale(app.settings.Language)
 		window := mygo.NewWindow(mygo.WindowOptions{
 			Title:     "totem",
 			Width:     960,
@@ -226,10 +231,15 @@ func (a *App) clock(window *mygo.Window) {
 	}
 }
 
-// applyLanguage switches the active translation catalog. MyGo also follows
-// the language for right-to-left layout (Arabic, Urdu).
+// applyLanguage switches the active translation catalog.
 func applyLanguage(language string) {
 	i18n.SetLanguage(language)
+}
+
+// applyAppLocale tells MyGo the interface language so it lays native UI out
+// in the language's direction (right to left for Arabic and Urdu). It must
+// run on the running app's main thread, never in headless tests.
+func applyAppLocale(language string) {
 	mygo.App.SetLocale(language)
 }
 

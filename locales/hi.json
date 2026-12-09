@@ -160,5 +160,6 @@
   "steam.done": "पूर्ण।",
   "steam.newConfirmations": "{count} नई ट्रेड पुष्टियाँ प्रतीक्षा में हैं।",
   "steam.failed": "Steam अनुरोध विफल: {error}",
-  "update.available": "totem {version} उपलब्ध है।"
+  "update.available": "totem {version} उपलब्ध है।",
+  "settings.apply": "लागू करें"
 }

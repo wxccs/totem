@@ -160,5 +160,6 @@
   "steam.done": "Fertig.",
   "steam.newConfirmations": "{count} neue Handelsbestätigung(en) warten.",
   "steam.failed": "Steam-Anfrage fehlgeschlagen: {error}",
-  "update.available": "totem {version} ist verfügbar."
+  "update.available": "totem {version} ist verfügbar.",
+  "settings.apply": "Übernehmen"
 }

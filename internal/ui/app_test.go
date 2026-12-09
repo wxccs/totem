@@ -41,6 +41,7 @@ func testViewApp(t *testing.T) *App {
 		phase:          phaseReady,
 		lastAutoCode:   map[string]string{},
 		lockedPayloads: map[string]*vault.LockedPayload{},
+		headless:       true,
 	}
 	app.model = listrow.New(items, listrow.ViewFlat, nil)
 	return app
@@ -109,5 +110,68 @@ func TestViewShowsCodeWhenVisible(t *testing.T) {
 			}
 		}
 		t.Fatalf("TOTP code not rendered; texts: %v", tester.Texts())
+	}
+}
+
+func TestSettingsApplyKeepsDialogOpenAndOKCloses(t *testing.T) {
+	i18n.SetLanguage("en")
+	t.Cleanup(func() { i18n.SetLanguage("en") })
+
+	app := testViewApp(t)
+	app.openSettings()
+
+	tester := myui.NewTester(app.view, 960, 720)
+	tester.Frame()
+	tester.Advance(600 * time.Millisecond)
+	tester.Frame()
+
+	app.settingsDraft.Language = "de"
+	tester.Frame()
+	if err := tester.Click("Apply"); err != nil {
+		t.Fatalf("Click(Apply): %v", err)
+	}
+	if !app.settingsOpen {
+		t.Error("Apply closed the dialog")
+	}
+	if app.settings.Language != "de" {
+		t.Errorf("settings.Language = %q after Apply, want de", app.settings.Language)
+	}
+
+	// The catalog switched with the applied settings; German keeps "OK"
+	// as the confirm label.
+	tester.Frame()
+	if err := tester.Click("OK"); err != nil {
+		t.Fatalf("Click(OK): %v", err)
+	}
+	if app.settingsOpen {
+		t.Error("OK did not close the dialog")
+	}
+	if app.settings.Language != "de" {
+		t.Errorf("settings.Language = %q after OK, want de", app.settings.Language)
+	}
+}
+
+func TestSettingsCancelDiscardsDraft(t *testing.T) {
+	i18n.SetLanguage("en")
+	t.Cleanup(func() { i18n.SetLanguage("en") })
+
+	app := testViewApp(t)
+	app.openSettings()
+
+	tester := myui.NewTester(app.view, 960, 720)
+	tester.Frame()
+	tester.Advance(600 * time.Millisecond)
+	tester.Frame()
+
+	app.settingsDraft.Language = "de"
+	tester.Frame()
+	if err := tester.Click("Cancel"); err != nil {
+		t.Fatalf("Click(Cancel): %v", err)
+	}
+	if app.settingsOpen {
+		t.Error("Cancel did not close the dialog")
+	}
+	if app.settings.Language != "en" {
+		t.Errorf("settings.Language = %q after Cancel, want en", app.settings.Language)
 	}
 }

@@ -160,5 +160,6 @@
   "steam.done": "Готово.",
   "steam.newConfirmations": "Ожидают {count} новых подтверждений обмена.",
   "steam.failed": "Запрос к Steam не удался: {error}",
-  "update.available": "Доступна версия totem {version}."
+  "update.available": "Доступна версия totem {version}.",
+  "settings.apply": "Применить"
 }

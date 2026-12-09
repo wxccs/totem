@@ -160,5 +160,6 @@
   "steam.done": "مکمل۔",
   "steam.newConfirmations": "{count} نئی تجارتی تصدیقات زیر التواء ہیں۔",
   "steam.failed": "Steam درخواست ناکام: {error}",
-  "update.available": "totem {version} دستیاب ہے۔"
+  "update.available": "totem {version} دستیاب ہے۔",
+  "settings.apply": "لاگو کریں"
 }
