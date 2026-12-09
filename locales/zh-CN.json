@@ -193,5 +193,6 @@
   "data.import.done": "备份已导入。请用备份中的保管库密码解锁。",
   "wizard.details.iconCustom": "自定义图片…",
   "icon.choose": "选择图片…",
-  "icon.error": "图片无法读取或超过 512 KB。"
+  "icon.error": "图片无法读取或超过 512 KB。",
+  "row.edit": "编辑…"
 }

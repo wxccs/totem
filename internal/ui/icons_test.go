@@ -107,7 +107,7 @@ func TestReadIconBase64(t *testing.T) {
 	}
 }
 
-func TestIconDialogStoresEmbeddedIcon(t *testing.T) {
+func TestEditDialogStoresIconAndText(t *testing.T) {
 	i18n.SetLanguage("en")
 	t.Cleanup(func() { i18n.SetLanguage("en") })
 
@@ -116,10 +116,11 @@ func TestIconDialogStoresEmbeddedIcon(t *testing.T) {
 	pngData, _ := assets.PresetIcon("github")
 	encoded := base64.StdEncoding.EncodeToString(pngData)
 
-	app.iconAuth = auth
-	app.iconOpen = true
-	app.iconValue = "custom"
-	app.iconCustom = encoded
+	app.openEditDialog(auth)
+	app.editName = "Renamed Account"
+	app.editIssuer = "Example"
+	app.editIcon = "custom"
+	app.editCustom = encoded
 
 	tester := myui.NewTester(app.view, 960, 720)
 	tester.Frame()
@@ -128,6 +129,9 @@ func TestIconDialogStoresEmbeddedIcon(t *testing.T) {
 
 	if err := tester.Click("OK"); err != nil {
 		t.Fatalf("Click(OK): %v", err)
+	}
+	if auth.Name != "Renamed Account" || auth.Issuer != "Example" {
+		t.Errorf("text = %q/%q", auth.Name, auth.Issuer)
 	}
 	if auth.Icon.Kind != "embedded" || auth.Icon.Value != encoded {
 		t.Errorf("icon = %+v", auth.Icon)
@@ -141,12 +145,41 @@ func TestIconDialogStoresEmbeddedIcon(t *testing.T) {
 	for _, entry := range loaded.Authenticators {
 		if entry.ID == auth.ID {
 			found = true
-			if entry.Icon.Kind != "embedded" || entry.Icon.Value != encoded {
-				t.Errorf("persisted icon = %+v", entry.Icon)
+			if entry.Name != "Renamed Account" || entry.Icon.Kind != "embedded" {
+				t.Errorf("persisted entry = %q/%+v", entry.Name, entry.Icon)
 			}
 		}
 	}
 	if !found {
 		t.Fatal("authenticator missing after reload")
+	}
+}
+
+func TestEditDialogRejectsEmptyCustomImage(t *testing.T) {
+	i18n.SetLanguage("en")
+	t.Cleanup(func() { i18n.SetLanguage("en") })
+
+	app := testViewApp(t)
+	auth := app.vault.Authenticators[0]
+	app.openEditDialog(auth)
+	app.editIcon = "custom"
+	app.editCustom = ""
+
+	tester := myui.NewTester(app.view, 960, 720)
+	tester.Frame()
+	tester.Advance(600 * time.Millisecond)
+	tester.Frame()
+
+	if err := tester.Click("OK"); err != nil {
+		t.Fatalf("Click(OK): %v", err)
+	}
+	if !app.editOpen {
+		t.Error("dialog closed without a custom image")
+	}
+	if app.editError == "" {
+		t.Error("missing error for an empty custom image")
+	}
+	if auth.Icon.Kind == "embedded" {
+		t.Error("embedded icon applied without an image")
 	}
 }

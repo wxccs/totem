@@ -298,35 +298,26 @@ func (a *App) submitLockDialog(c *myui.Context) {
 	a.saveVault()
 }
 
-// viewRenameDialog renders the rename modal.
-func (a *App) viewRenameDialog(c *myui.Context) {
-	if !a.renameOpen || a.renameAuth == nil {
-		return
+// openEditDialog prepares the combined name, issuer and icon editor.
+func (a *App) openEditDialog(auth *vault.Authenticator) {
+	a.editAuth = auth
+	a.editName = auth.Name
+	a.editIssuer = auth.Issuer
+	a.editIcon = auth.Icon.Value
+	a.editCustom = ""
+	a.editError = ""
+	if auth.Icon.Kind == "embedded" {
+		a.editIcon = "custom"
+		a.editCustom = auth.Icon.Value
 	}
-	auth := a.renameAuth
-
-	ok := feedback.Modal(c, &a.renameOpen, feedback.ModalProps{
-		Title: i18n.T("row.rename"), Width: 360,
-		OkText: i18n.T("common.ok"), CancelText: i18n.T("common.cancel"),
-	}, func() {
-		field.Input(c, &a.renameValue, field.InputProps{})
-	})
-	if ok {
-		if name := strings.TrimSpace(a.renameValue); name != "" {
-			auth.Name = name
-			auth.UpdatedAt = a.now
-			a.saveVault()
-		}
-	}
-	a.renameAuth = nil
+	a.editOpen = true
 }
 
-// viewIconDialog renders the icon picker.
-func (a *App) viewIconDialog(c *myui.Context) {
-	if !a.iconOpen || a.iconAuth == nil {
+// viewEditDialog renders the combined name, issuer and icon editor.
+func (a *App) viewEditDialog(c *myui.Context) {
+	if !a.editOpen || a.editAuth == nil {
 		return
 	}
-	auth := a.iconAuth
 
 	iconOptions := []field.SelectOption{
 		{Value: "default", Label: i18n.T("wizard.details.iconDefault")},
@@ -342,15 +333,22 @@ func (a *App) viewIconDialog(c *myui.Context) {
 		{Value: "custom", Label: i18n.T("wizard.details.iconCustom")},
 	}
 
-	ok := feedback.Modal(c, &a.iconOpen, feedback.ModalProps{
-		Title: i18n.T("row.changeIcon"), Width: 380,
+	ok := feedback.Modal(c, &a.editOpen, feedback.ModalProps{
+		Title: i18n.T("row.edit"), Width: 400,
 		OkText: i18n.T("common.ok"), CancelText: i18n.T("common.cancel"),
 	}, func() {
 		myui.Column(c).Gap(10).Children(func() {
-			field.Select(c, &a.iconValue, field.SelectProps{Options: iconOptions})
-			if a.iconValue == "custom" {
+			field.Input(c, &a.editName, field.InputProps{
+				Placeholder: i18n.T("wizard.details.nameLabel"),
+			})
+			field.Input(c, &a.editIssuer, field.InputProps{
+				Placeholder: i18n.T("wizard.details.issuerLabel"),
+			})
+			field.Select(c, &a.editIcon, field.SelectProps{Options: iconOptions})
+
+			if a.editIcon == "custom" {
 				myui.Row(c).Gap(8).AlignItems(myui.Center).Children(func() {
-					if source := embeddedImage(a.iconCustom); source != nil {
+					if source := embeddedImage(a.editCustom); source != nil {
 						display.Avatar(c, "", display.AvatarProps{
 							Size: 40, Shape: display.AvatarCircle, Image: source,
 						})
@@ -359,44 +357,51 @@ func (a *App) viewIconDialog(c *myui.Context) {
 						a.chooseOpenFile("image", []string{"png", "jpg", "jpeg"}, func(path string) {
 							value, err := readIconBase64(path)
 							if err != nil {
-								a.iconError = i18n.T("icon.error")
+								a.editError = i18n.T("icon.error")
 								return
 							}
-							a.iconCustom = value
-							a.iconError = ""
+							a.editCustom = value
+							a.editError = ""
 						})
 					}
 				})
-				if a.iconError != "" {
-					feedback.Alert(c, a.iconError, feedback.AlertProps{Type: feedback.Error})
-				}
-			} else {
-				source := presetImage(a.iconValue)
-				if source != nil {
-					display.Avatar(c, "", display.AvatarProps{
-						Size: 40, Shape: display.AvatarCircle, Image: source,
-					})
-				}
+			} else if source := presetImage(a.editIcon); source != nil {
+				display.Avatar(c, "", display.AvatarProps{
+					Size: 40, Shape: display.AvatarCircle, Image: source,
+				})
+			}
+
+			if a.editError != "" {
+				feedback.Alert(c, a.editError, feedback.AlertProps{Type: feedback.Error})
 			}
 		})
 	})
+
 	if ok {
-		switch a.iconValue {
-		case "custom":
-			if a.iconCustom == "" {
-				a.iconError = i18n.T("icon.error")
-				return
-			}
-			auth.Icon = vault.Icon{Kind: "embedded", Value: a.iconCustom}
-		default:
-			if a.iconValue == "" {
-				a.iconValue = "default"
-			}
-			auth.Icon = vault.Icon{Kind: "preset", Value: a.iconValue}
+		if a.editIcon == "custom" && a.editCustom == "" {
+			a.editError = i18n.T("icon.error")
+			return
 		}
-		auth.UpdatedAt = a.now
+		name := strings.TrimSpace(a.editName)
+		if name != "" {
+			a.editAuth.Name = name
+		}
+		a.editAuth.Issuer = strings.TrimSpace(a.editIssuer)
+		switch a.editIcon {
+		case "custom":
+			a.editAuth.Icon = vault.Icon{Kind: "embedded", Value: a.editCustom}
+		case "":
+			a.editAuth.Icon = vault.Icon{Kind: "preset", Value: "default"}
+		default:
+			a.editAuth.Icon = vault.Icon{Kind: "preset", Value: a.editIcon}
+		}
+		a.editAuth.UpdatedAt = a.now
 		a.saveVault()
-		a.iconAuth = nil
+		a.editAuth = nil
+		return
+	}
+	if !a.editOpen {
+		a.editAuth = nil
 	}
 }
 

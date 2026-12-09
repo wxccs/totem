@@ -90,13 +90,25 @@ func TestCaptureUIScreenshots(t *testing.T) {
 	capture("09-data-import")
 	app.dataFlow = dataFlowState{}
 
+	// Narrow window: the hidden-code placeholder must stay on one line.
+	narrowTester := myui.NewTester(app.view, 720, 640)
+	narrowTester.Frame()
+	file, err := os.Create(filepath.Join(dir, "10-narrow.png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := png.Encode(file, narrowTester.Image()); err != nil {
+		t.Fatal(err)
+	}
+	_ = file.Close()
+
 	// RTL rendering of the Arabic layout.
 	tester := myui.NewTesterWith(app.view, 960, 720, myui.TesterOptions{})
 	tester.SetDirection(myui.RightToLeft)
 	tester.Frame()
 	tester.Advance(600 * time.Millisecond)
 	tester.Frame()
-	file, err := os.Create(filepath.Join(dir, "08-rtl.png"))
+	file, err = os.Create(filepath.Join(dir, "08-rtl.png"))
 	if err != nil {
 		t.Fatal(err)
 	}

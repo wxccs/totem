@@ -193,5 +193,6 @@
   "data.import.done": "Sauvegarde importée. Déverrouillez avec le mot de passe du coffre de la sauvegarde.",
   "wizard.details.iconCustom": "Image personnalisée…",
   "icon.choose": "Choisir une image…",
-  "icon.error": "L'image n'a pas pu être lue ou dépasse 512 Ko."
+  "icon.error": "L'image n'a pas pu être lue ou dépasse 512 Ko.",
+  "row.edit": "Modifier…"
 }

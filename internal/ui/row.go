@@ -61,13 +61,13 @@ func (a *App) viewRowWithHandle(c *myui.Context, auth *vault.Authenticator, hand
 				if code, err := a.codeFor(auth, a.now); err == nil {
 					display.Text(c, formatCode(code), display.TextProps{
 						FontSize: 24, Code: true, Strong: true,
-					}).Font(codeFontFamily)
+					}).Font(codeFontFamily).SingleLine()
 					return
 				}
 			}
 			display.Text(c, "- - - - - -", display.TextProps{
 				FontSize: 24, Code: true, Type: display.TextSecondary,
-			}).Font(codeFontFamily)
+			}).Font(codeFontFamily).SingleLine()
 		})
 
 		if auth.AutoRefresh && auth.Type != secret.TypeHOTP {
@@ -124,8 +124,7 @@ func (a *App) rowMenu(auth *vault.Authenticator) []overlay.MenuItem {
 		{Key: "show", Label: i18n.T("row.showCode"), Icon: lucide.Eye()},
 		{Key: "copy", Label: i18n.T("row.copyCode"), Icon: lucide.Copy()},
 		{Divider: true},
-		{Key: "rename", Label: i18n.T("row.rename"), Icon: lucide.SquarePen()},
-		{Key: "icon", Label: i18n.T("row.changeIcon"), Icon: lucide.Sparkles()},
+		{Key: "edit", Label: i18n.T("row.edit"), Icon: lucide.SquarePen()},
 	}
 
 	if auth.Type != secret.TypeHOTP {
@@ -175,14 +174,8 @@ func (a *App) handleRowAction(c *myui.Context, auth *vault.Authenticator, key st
 		a.showRowCode(auth)
 	case "copy":
 		a.copyRowCode(c, auth, false)
-	case "rename":
-		a.renameAuth = auth
-		a.renameValue = auth.Name
-		a.renameOpen = true
-	case "icon":
-		a.iconAuth = auth
-		a.iconValue = auth.Icon.Value
-		a.iconOpen = true
+	case "edit":
+		a.openEditDialog(auth)
 	case "autorefresh":
 		auth.AutoRefresh = !auth.AutoRefresh
 		auth.UpdatedAt = a.now

@@ -193,5 +193,6 @@
   "data.import.done": "Sicherung importiert. Mit dem Tresorpasswort aus der Sicherung entsperren.",
   "wizard.details.iconCustom": "Eigenes Bild…",
   "icon.choose": "Bild auswählen…",
-  "icon.error": "Das Bild konnte nicht gelesen werden oder ist größer als 512 KB."
+  "icon.error": "Das Bild konnte nicht gelesen werden oder ist größer als 512 KB.",
+  "row.edit": "Bearbeiten…"
 }

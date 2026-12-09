@@ -193,5 +193,6 @@
   "data.import.done": "Backup imported. Unlock with the vault password from the backup.",
   "wizard.details.iconCustom": "Custom image…",
   "icon.choose": "Choose image…",
-  "icon.error": "The image could not be read or is larger than 512 KB."
+  "icon.error": "The image could not be read or is larger than 512 KB.",
+  "row.edit": "Edit…"
 }

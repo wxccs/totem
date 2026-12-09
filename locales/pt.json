@@ -193,5 +193,6 @@
   "data.import.done": "Backup importado. Desbloqueie com a senha do cofre do backup.",
   "wizard.details.iconCustom": "Imagem personalizada…",
   "icon.choose": "Escolher imagem…",
-  "icon.error": "A imagem não pôde ser lida ou tem mais de 512 KB."
+  "icon.error": "A imagem não pôde ser lida ou tem mais de 512 KB.",
+  "row.edit": "Editar…"
 }

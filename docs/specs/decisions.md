@@ -72,8 +72,18 @@ the allow-list as the final gate.
   v2.15.0, go-licenses v2.0.1. These were the latest available releases
   when pinned and should be refreshed together.
 - **2026-12-09 — Window size and bundled fonts.** The main window now
-  opens at 720×640 (was 960×720) with a minimum of 360×480; the minimum
-  width is half the previous value as requested. JetBrains Mono (OFL-1.1)
+  opens at 720×640 (was 960×720) with a minimum of 720×480. The minimum
+  width was first taken to half the old value (360), then raised on
+  feedback until the hidden-code placeholder ("- - - - - -") stays on
+  one line and the whole top bar (search, view switch, settings) fits;
+  720 is the width at which the fixed top bar no longer clips. The code
+  and placeholder texts are also single-line with ellipsis. Row logos and text descriptions are
+  edited together from the row context menu ("Edit…"), which replaced
+  the separate Rename and Change Icon entries. The window opens at the
+  minimum width on first launch; subsequent launches restore the last
+  normal width and height from `settings.window`, including the
+  maximized state. The geometry is written when the window closes and
+  when the app quits; while maximized, the last normal size is kept. JetBrains Mono (OFL-1.1)
   draws digits and Latin text and Source Han Sans SC (思源黑体, OFL-1.1)
   supplies Chinese glyphs through a font fallback list. Both fonts are
   embedded assets under `assets/fonts/` with their OFL texts; OFL-1.1 is

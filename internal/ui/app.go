@@ -79,15 +79,13 @@ type App struct {
 	lockPassword  string
 	lockError     string
 
-	renameOpen  bool
-	renameAuth  *vault.Authenticator
-	renameValue string
-
-	iconOpen   bool
-	iconAuth   *vault.Authenticator
-	iconValue  string
-	iconCustom string
-	iconError  string
+	editOpen   bool
+	editAuth   *vault.Authenticator
+	editName   string
+	editIssuer string
+	editIcon   string
+	editCustom string
+	editError  string
 
 	deleteOpen bool
 	deleteAuth *vault.Authenticator
@@ -190,24 +188,32 @@ func Run(cfg Config) error {
 
 	registerUIFonts(logger)
 
+	width, height, maximized := initialWindowSize(app.settings)
+
 	mygo.App.WhenReady(func() {
 		applyAppLocale(app.settings.Language)
 		window := mygo.NewWindow(mygo.WindowOptions{
 			Title:     "totem",
-			Width:     720,
-			Height:    640,
-			MinWidth:  360,
-			MinHeight: 480,
+			Width:     width,
+			Height:    height,
+			MinWidth:  minWindowWidth,
+			MinHeight: minWindowHeight,
+			Maximized: maximized,
 			Content:   myui.View(app.view),
 		})
 		app.window = window
 		app.hotkeys = platformhotkey.NewManager()
 		window.SetAlwaysOnTop(app.settings.AlwaysOnTop)
+		app.trackWindowSize(window)
 		window.OnClose(func(event *mygo.CloseEvent) {
+			app.persistWindowSize(window)
 			if app.settings.TrayEnabled && app.settings.CloseToTray {
 				event.PreventDefault()
 				window.Hide()
 			}
+		})
+		mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
+			app.persistWindowSize(window)
 		})
 		if instance != nil {
 			go func() {
@@ -322,8 +328,7 @@ func (a *App) view(c *myui.Context) {
 	a.viewSettings(c)
 	a.viewSecretDialog(c)
 	a.viewLockDialog(c)
-	a.viewRenameDialog(c)
-	a.viewIconDialog(c)
+	a.viewEditDialog(c)
 	a.viewDeleteDialog(c)
 	a.viewInfoDialog(c)
 	a.viewHotkeyDialog(c)

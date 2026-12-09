@@ -193,5 +193,6 @@
   "data.import.done": "Copia importada. Desbloquea con la contraseña de la bóveda de la copia.",
   "wizard.details.iconCustom": "Imagen personalizada…",
   "icon.choose": "Elegir imagen…",
-  "icon.error": "No se pudo leer la imagen o supera los 512 KB."
+  "icon.error": "No se pudo leer la imagen o supera los 512 KB.",
+  "row.edit": "Editar…"
 }

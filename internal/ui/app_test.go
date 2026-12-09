@@ -349,3 +349,40 @@ func (a *App) saveVaultForTest() error {
 	a.saveVault()
 	return nil
 }
+
+func TestInitialWindowSize(t *testing.T) {
+	empty := settings.Default()
+	if width, height, maximized := initialWindowSize(empty); width != minWindowWidth || height != defaultWindowHeight || maximized {
+		t.Errorf("first launch = %dx%d max=%v", width, height, maximized)
+	}
+
+	saved := settings.Default()
+	saved.Window = settings.Window{W: 820, H: 700, Maximized: true}
+	if width, height, maximized := initialWindowSize(saved); width != 820 || height != 700 || !maximized {
+		t.Errorf("saved size = %dx%d max=%v", width, height, maximized)
+	}
+
+	tiny := settings.Default()
+	tiny.Window = settings.Window{W: 200, H: 100}
+	if width, height, _ := initialWindowSize(tiny); width != minWindowWidth || height != defaultWindowHeight {
+		t.Errorf("tiny saved size = %dx%d, want the minimum", width, height)
+	}
+}
+
+func TestUpdateWindowState(t *testing.T) {
+	window := settings.Window{W: 700, H: 600}
+	updateWindowState(&window, 840, 660, false)
+	if window.W != 840 || window.H != 660 || window.Maximized {
+		t.Errorf("normal resize = %+v", window)
+	}
+
+	updateWindowState(&window, 1920, 1080, true)
+	if !window.Maximized || window.W != 840 || window.H != 660 {
+		t.Errorf("maximized resize = %+v, want the normal size kept", window)
+	}
+
+	updateWindowState(&window, 100, 100, false)
+	if window.W != 840 || window.H != 660 || window.Maximized {
+		t.Errorf("tiny resize = %+v, want the minimum not applied", window)
+	}
+}
