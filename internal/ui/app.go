@@ -17,6 +17,7 @@ import (
 	"github.com/lobehub/lobe-mygo/pkg/field"
 	"github.com/lobehub/lobe-mygo/pkg/layout"
 	"github.com/lobehub/lobe-mygo/pkg/lucide"
+	"github.com/lobehub/lobe-mygo/pkg/overlay"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 
 	"github.com/wxccs/totem/internal/crypto"
@@ -95,6 +96,9 @@ type App struct {
 	window  *mygo.Window
 	tray    *mygo.Tray
 	hotkeys *platformhotkey.Manager
+
+	dataFlow     dataFlowState
+	dataMenuOpen bool
 
 	steamDlg      steamDialogState
 	steamClient   *steam.Client
@@ -319,6 +323,7 @@ func (a *App) view(c *myui.Context) {
 	a.viewInfoDialog(c)
 	a.viewHotkeyDialog(c)
 	a.viewSteamDialog(c)
+	a.viewDataFlowDialog(c)
 }
 
 // viewStartup renders the vault unlock or creation modal.
@@ -464,6 +469,23 @@ func (a *App) viewBottomBar(c *myui.Context) {
 		Children(func() {
 			if action.Button(c, i18n.T("app.add"), action.ButtonProps{Variant: action.Primary}).Clicked() {
 				a.openWizard()
+			}
+			if key := overlay.DropdownMenu(c, &a.dataMenuOpen, overlay.DropdownMenuProps{Items: []overlay.MenuItem{
+				{Key: "winauth", Label: i18n.T("data.importWinAuth"), Icon: lucide.Import()},
+				{Divider: true},
+				{Key: "export", Label: i18n.T("data.exportBackup"), Icon: lucide.Upload()},
+				{Key: "import", Label: i18n.T("data.importBackup"), Icon: lucide.Download()},
+			}}, func(t myui.Element) {
+				action.StyleButton(c, t, i18n.T("data.menu"), action.ButtonProps{})
+			}); key != "" {
+				switch key {
+				case "winauth":
+					a.startWinAuthImport()
+				case "export":
+					a.startBackupExport()
+				case "import":
+					a.startBackupImport()
+				}
 			}
 		})
 }

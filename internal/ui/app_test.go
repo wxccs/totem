@@ -3,7 +3,9 @@ package ui
 import (
 	"io"
 	"log/slog"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,6 +16,7 @@ import (
 	"github.com/wxccs/totem/internal/settings"
 	"github.com/wxccs/totem/internal/ui/listrow"
 	"github.com/wxccs/totem/internal/vault"
+	"github.com/wxccs/totem/internal/winauthimport"
 )
 
 func testViewApp(t *testing.T) *App {
@@ -215,4 +218,134 @@ func TestSettingsProxyControlsAndValidation(t *testing.T) {
 	if app.settings.Proxy.URL != "http://127.0.0.1:8080" {
 		t.Errorf("valid proxy not applied: %+v", app.settings.Proxy)
 	}
+}
+
+func TestWinAuthImportThroughUI(t *testing.T) {
+	app := testViewApp(t)
+	app.dataFlow = dataFlowState{kind: dataFlowWinAuth, open: true,
+		path: "../../testdata/winauth_password.xml"}
+
+	result, err := winauthimport.ImportFile(app.dataFlow.path, winauthimport.Options{
+		Password: "totem-fixture-password-do-not-use",
+	})
+	app.finishWinAuthImport(result, err)
+
+	if err != nil {
+		t.Fatalf("import: %v", err)
+	}
+	if !strings.Contains(app.updateBanner, "Imported 7") {
+		t.Errorf("banner = %q", app.updateBanner)
+	}
+	if got := len(app.vault.Authenticators); got != 12 {
+		t.Errorf("vault entries = %d, want 12 (5 fixtures + 7 imported)", got)
+	}
+	if app.dataFlow.open {
+		t.Error("data dialog stayed open after a successful import")
+	}
+
+	loaded, loadErr := vault.LoadFile(app.vaultPath, "fake-vault-password")
+	if loadErr != nil {
+		t.Fatalf("reloading vault: %v", loadErr)
+	}
+	if len(loaded.Authenticators) != 12 {
+		t.Errorf("persisted entries = %d, want 12", len(loaded.Authenticators))
+	}
+}
+
+func TestWinAuthImportWrongPasswordKeepsDialogOpen(t *testing.T) {
+	app := testViewApp(t)
+	app.dataFlow = dataFlowState{kind: dataFlowWinAuth, open: true, busy: true}
+
+	result, err := winauthimport.ImportFile("../../testdata/winauth_password.xml",
+		winauthimport.Options{Password: "wrong"})
+	app.finishWinAuthImport(result, err)
+
+	if !app.dataFlow.open {
+		t.Error("data dialog closed on a wrong password")
+	}
+	if app.dataFlow.errorMsg == "" {
+		t.Error("wrong password produced no error message")
+	}
+	if app.dataFlow.busy {
+		t.Error("busy flag was not cleared")
+	}
+}
+
+func TestBackupExportAndImportThroughUI(t *testing.T) {
+	source := testViewApp(t)
+	if err := source.saveVaultForTest(); err != nil {
+		t.Fatal(err)
+	}
+	zipPath := filepath.Join(t.TempDir(), "backup.zip")
+	if err := exportBackupFile(source.vaultPath, source.settingsPath, zipPath, "backup-pass-123"); err != nil {
+		t.Fatalf("exportBackupFile: %v", err)
+	}
+
+	archive, err := readBackupFile(zipPath, "backup-pass-123")
+	if err != nil {
+		t.Fatalf("readBackupFile: %v", err)
+	}
+
+	target := testViewApp(t)
+	if err := target.saveVaultForTest(); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(target.vaultPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := target.applyBackupArchive(archive); err != nil {
+		t.Fatalf("applyBackupArchive: %v", err)
+	}
+
+	if target.phase != phaseLocked || !target.startupOpen {
+		t.Errorf("app did not lock after import: phase=%d open=%v", target.phase, target.startupOpen)
+	}
+	if target.vault != nil || target.model != nil {
+		t.Error("in-memory vault survived the import lock")
+	}
+	written, err := os.ReadFile(target.vaultPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(written) == string(before) {
+		t.Error("vault file was not replaced")
+	}
+	if loaded, err := vault.LoadFile(target.vaultPath, "fake-vault-password"); err != nil {
+		t.Errorf("imported vault cannot be unlocked: %v", err)
+	} else if len(loaded.Authenticators) != len(source.vault.Authenticators) {
+		t.Errorf("imported entries = %d", len(loaded.Authenticators))
+	}
+
+	matches, _ := filepath.Glob(target.vaultPath + ".pre-import-*")
+	if len(matches) != 1 {
+		t.Errorf("pre-import safety copies = %v", matches)
+	}
+}
+
+func TestDataFlowExportValidation(t *testing.T) {
+	app := testViewApp(t)
+	app.dataFlow = dataFlowState{kind: dataFlowExport, open: true,
+		password: "short", confirm: "short", path: "/tmp/unused.zip"}
+	app.submitDataFlow()
+	if app.dataFlow.errorMsg == "" || app.dataFlow.busy {
+		t.Errorf("short password accepted: %+v", app.dataFlow)
+	}
+
+	app.dataFlow.password = "long-enough-password"
+	app.dataFlow.confirm = "different-password"
+	app.dataFlow.errorMsg = ""
+	app.submitDataFlow()
+	if app.dataFlow.errorMsg == "" || app.dataFlow.busy {
+		t.Errorf("mismatched confirmation accepted: %+v", app.dataFlow)
+	}
+}
+
+// saveVaultForTest writes the test vault and settings to disk.
+func (a *App) saveVaultForTest() error {
+	if err := settings.Save(a.settingsPath, &a.settings); err != nil {
+		return err
+	}
+	a.saveVault()
+	return nil
 }

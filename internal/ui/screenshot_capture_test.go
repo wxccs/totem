@@ -76,6 +76,10 @@ func TestCaptureUIScreenshots(t *testing.T) {
 	capture("07-hotkey")
 	app.hotkeyOpen = false
 
+	app.dataFlow = dataFlowState{kind: dataFlowWinAuth, open: true, path: "winauth.xml"}
+	capture("09-data-import")
+	app.dataFlow = dataFlowState{}
+
 	// RTL rendering of the Arabic layout.
 	tester := myui.NewTesterWith(app.view, 960, 720, myui.TesterOptions{})
 	tester.SetDirection(myui.RightToLeft)

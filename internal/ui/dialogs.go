@@ -37,66 +37,85 @@ func (a *App) viewSettings(c *myui.Context) {
 	}, func() {
 		draft := &a.settingsDraft
 		myui.Column(c).Gap(12).Children(func() {
-			languageOptions := make([]field.SelectOption, 0)
-			for _, name := range i18n.Available() {
-				languageOptions = append(languageOptions, field.SelectOption{Value: name, Label: name})
-			}
-			a.settingsField(c, i18n.T("settings.language"), func() {
-				field.Select(c, &draft.Language, field.SelectProps{Options: languageOptions})
-			})
+			myui.Scroll(c).MaxHeight(400).Children(func() {
+				myui.Column(c).Gap(12).Children(func() {
+					languageOptions := make([]field.SelectOption, 0)
+					for _, name := range i18n.Available() {
+						languageOptions = append(languageOptions, field.SelectOption{Value: name, Label: name})
+					}
+					a.settingsField(c, i18n.T("settings.language"), func() {
+						field.Select(c, &draft.Language, field.SelectProps{Options: languageOptions})
+					})
 
-			themeOptions := []field.SelectOption{
-				{Value: "auto", Label: i18n.T("settings.theme.auto")},
-				{Value: "light", Label: i18n.T("settings.theme.light")},
-				{Value: "dark", Label: i18n.T("settings.theme.dark")},
-			}
-			a.settingsField(c, i18n.T("settings.theme"), func() {
-				field.Select(c, &draft.Theme, field.SelectProps{Options: themeOptions})
-			})
+					themeOptions := []field.SelectOption{
+						{Value: "auto", Label: i18n.T("settings.theme.auto")},
+						{Value: "light", Label: i18n.T("settings.theme.light")},
+						{Value: "dark", Label: i18n.T("settings.theme.dark")},
+					}
+					a.settingsField(c, i18n.T("settings.theme"), func() {
+						field.Select(c, &draft.Theme, field.SelectProps{Options: themeOptions})
+					})
 
-			viewOptions := []field.SelectOption{
-				{Value: "flat", Label: i18n.T("view.flat")},
-				{Value: "grouped", Label: i18n.T("view.grouped")},
-			}
-			a.settingsField(c, i18n.T("settings.viewMode"), func() {
-				field.Select(c, &draft.ViewMode, field.SelectProps{Options: viewOptions})
-			})
+					viewOptions := []field.SelectOption{
+						{Value: "flat", Label: i18n.T("view.flat")},
+						{Value: "grouped", Label: i18n.T("view.grouped")},
+					}
+					a.settingsField(c, i18n.T("settings.viewMode"), func() {
+						field.Select(c, &draft.ViewMode, field.SelectProps{Options: viewOptions})
+					})
 
-			actionOptions := []field.SelectOption{
-				{Value: "copy", Label: i18n.T("settings.defaultAction.copy")},
-				{Value: "notify", Label: i18n.T("settings.defaultAction.notify")},
-			}
-			a.settingsField(c, i18n.T("settings.defaultAction"), func() {
-				field.Select(c, &draft.DefaultAction, field.SelectProps{Options: actionOptions})
-			})
+					actionOptions := []field.SelectOption{
+						{Value: "copy", Label: i18n.T("settings.defaultAction.copy")},
+						{Value: "notify", Label: i18n.T("settings.defaultAction.notify")},
+					}
+					a.settingsField(c, i18n.T("settings.defaultAction"), func() {
+						field.Select(c, &draft.DefaultAction, field.SelectProps{Options: actionOptions})
+					})
 
-			timeOptions := []field.SelectOption{
-				{Value: "system", Label: i18n.T("settings.timeSource.system")},
-				{Value: "ntp", Label: i18n.T("settings.timeSource.ntp")},
-			}
-			a.settingsField(c, i18n.T("settings.timeSource"), func() {
-				field.Select(c, &draft.TimeSource, field.SelectProps{Options: timeOptions})
-			})
+					timeOptions := []field.SelectOption{
+						{Value: "system", Label: i18n.T("settings.timeSource.system")},
+						{Value: "ntp", Label: i18n.T("settings.timeSource.ntp")},
+					}
+					a.settingsField(c, i18n.T("settings.timeSource"), func() {
+						field.Select(c, &draft.TimeSource, field.SelectProps{Options: timeOptions})
+					})
 
-			proxyOptions := []field.SelectOption{
-				{Value: "system", Label: i18n.T("settings.proxy.system")},
-				{Value: "none", Label: i18n.T("settings.proxy.none")},
-				{Value: "manual", Label: i18n.T("settings.proxy.manual")},
-			}
-			a.settingsField(c, i18n.T("settings.proxy"), func() {
-				field.Select(c, &draft.Proxy.Mode, field.SelectProps{Options: proxyOptions})
-			})
-			if draft.Proxy.Mode == "manual" {
-				field.Input(c, &draft.Proxy.URL, field.InputProps{
-					Placeholder: i18n.T("settings.proxy.url"),
-					Invalid:     validateProxy(draft.Proxy) != nil,
+					proxyOptions := []field.SelectOption{
+						{Value: "system", Label: i18n.T("settings.proxy.system")},
+						{Value: "none", Label: i18n.T("settings.proxy.none")},
+						{Value: "manual", Label: i18n.T("settings.proxy.manual")},
+					}
+					a.settingsField(c, i18n.T("settings.proxy"), func() {
+						field.Select(c, &draft.Proxy.Mode, field.SelectProps{Options: proxyOptions})
+					})
+					if draft.Proxy.Mode == "manual" {
+						field.Input(c, &draft.Proxy.URL, field.InputProps{
+							Placeholder: i18n.T("settings.proxy.url"),
+							Invalid:     validateProxy(draft.Proxy) != nil,
+						})
+					}
+
+					display.Text(c, i18n.T("settings.data"), display.TextProps{
+						Type: display.TextSecondary, FontSize: 12,
+					})
+					myui.Row(c).Gap(8).Children(func() {
+						if action.Button(c, i18n.T("data.importWinAuth"), action.ButtonProps{}).Clicked() {
+							a.startWinAuthImport()
+						}
+						if action.Button(c, i18n.T("data.exportBackup"), action.ButtonProps{}).Clicked() {
+							a.startBackupExport()
+						}
+						if action.Button(c, i18n.T("data.importBackup"), action.ButtonProps{}).Clicked() {
+							a.startBackupImport()
+						}
+					})
+
+					a.switchField(c, i18n.T("settings.trayEnabled"), &draft.TrayEnabled)
+					a.switchField(c, i18n.T("settings.closeToTray"), &draft.CloseToTray)
+					a.switchField(c, i18n.T("settings.autostart"), &draft.Autostart)
+					a.switchField(c, i18n.T("settings.alwaysOnTop"), &draft.AlwaysOnTop)
 				})
-			}
-
-			a.switchField(c, i18n.T("settings.trayEnabled"), &draft.TrayEnabled)
-			a.switchField(c, i18n.T("settings.closeToTray"), &draft.CloseToTray)
-			a.switchField(c, i18n.T("settings.autostart"), &draft.Autostart)
-			a.switchField(c, i18n.T("settings.alwaysOnTop"), &draft.AlwaysOnTop)
+			})
 
 			myui.Row(c).Gap(8).Justify(myui.End).PaddingTop(8).Children(func() {
 				if action.Button(c, i18n.T("common.cancel"), action.ButtonProps{}).Clicked() {

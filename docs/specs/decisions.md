@@ -71,6 +71,18 @@ the allow-list as the final gate.
   actions/setup-go v7.1.0, golangci-lint-action v9.3.0, golangci-lint
   v2.15.0, go-licenses v2.0.1. These were the latest available releases
   when pinned and should be refreshed together.
+- **2026-12-09 — UI import/export and totem backup.** The native UI now
+  exposes data flows: an "Import / Export…" menu in the bottom bar and a
+  Data section in Settings. WinAuth XML import picks a file, asks for its
+  password (empty for plaintext exports), imports in the background and
+  merges into the vault with the existing conflict rules. The totem
+  backup format (`internal/backup`) is a password-protected AES-256 zip
+  containing `manifest.json`, `vault.bin` and `settings.json`; export
+  requires a password of at least eight characters; import writes
+  `.pre-import-<timestamp>` safety copies of the current files, replaces
+  both, reloads the settings and locks the app so the imported vault is
+  unlocked with its own password. The original WinAuth file and current
+  data are never modified in place.
 - **2026-12-09 — Upstream proxy setting.** `settings.json` gains
   `proxy: {mode: "system"|"none"|"manual", url}` (default `system`,
   preserving the previous environment-proxy behavior). A shared
