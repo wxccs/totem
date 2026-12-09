@@ -4,12 +4,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo"
 	mui "github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/feedback"
 
 	"github.com/wxccs/totem/internal/i18n"
 	"github.com/wxccs/totem/internal/otp"
+	"github.com/wxccs/totem/internal/platform/clipboard"
 	"github.com/wxccs/totem/internal/secret"
 	"github.com/wxccs/totem/internal/vault"
 )
@@ -66,7 +66,7 @@ func (a *App) copyCode(c *mui.Context, auth *vault.Authenticator) {
 
 // copyText writes text to the clipboard and shows a toast.
 func (a *App) copyText(c *mui.Context, text string) {
-	mygo.Clipboard.WriteText(text)
+	_ = clipboard.WriteText(text)
 	feedback.ShowToast(c, feedback.ToastProps{
 		Type:    feedback.ToastSuccess,
 		Title:   i18n.T("toast.codeCopied"),

@@ -132,6 +132,9 @@ func (a *App) rowMenu(auth *vault.Authenticator) []overlay.MenuItem {
 	items = append(items, overlay.MenuItem{
 		Key: "copyoncode", Label: i18n.T("row.copyOnNewCode"), Icon: lucide.Clipboard(),
 	})
+	items = append(items, overlay.MenuItem{
+		Key: "hotkey", Label: i18n.T("row.shortcutKey"), Icon: lucide.Keyboard(),
+	})
 	items = append(items, overlay.MenuItem{Divider: true})
 
 	lockLabel := i18n.T("row.lock")
@@ -189,6 +192,12 @@ func (a *App) handleRowAction(c *myui.Context, auth *vault.Authenticator, key st
 		a.lockPassword = ""
 		a.lockError = ""
 		a.lockOpen = true
+	case "hotkey":
+		a.hotkeyAuth = auth
+		a.hotkeyValue = ""
+		a.hotkeyAction = "copy"
+		a.hotkeyError = ""
+		a.hotkeyOpen = true
 	case "secret":
 		a.openSecretDialog(auth)
 	case "serial", "steam":

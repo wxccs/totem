@@ -22,6 +22,9 @@ import (
 	"github.com/wxccs/totem/internal/crypto"
 	"github.com/wxccs/totem/internal/i18n"
 	"github.com/wxccs/totem/internal/logging"
+	"github.com/wxccs/totem/internal/platform/autostart"
+	platformhotkey "github.com/wxccs/totem/internal/platform/hotkey"
+	"github.com/wxccs/totem/internal/platform/singleinstance"
 	"github.com/wxccs/totem/internal/secret"
 	"github.com/wxccs/totem/internal/settings"
 	"github.com/wxccs/totem/internal/ui/listrow"
@@ -87,6 +90,16 @@ type App struct {
 	infoOpen bool
 	infoAuth *vault.Authenticator
 
+	window  *mygo.Window
+	tray    *mygo.Tray
+	hotkeys *platformhotkey.Manager
+
+	hotkeyOpen   bool
+	hotkeyAuth   *vault.Authenticator
+	hotkeyValue  string
+	hotkeyAction string
+	hotkeyError  string
+
 	now            time.Time
 	lastAutoCode   map[string]string
 	lockedPayloads map[string]*vault.LockedPayload
@@ -133,6 +146,22 @@ func Run(cfg Config) error {
 	}
 	app.startupOpen = true
 
+	configDir := filepath.Dir(settingsPath)
+	instance, running, instanceErr := singleinstance.Acquire(configDir)
+	if instanceErr != nil {
+		log.Warn("single-instance lock unavailable", "error", instanceErr)
+	} else if running {
+		log.Info("another totem instance is running; show request sent")
+		return nil
+	}
+	if loaded.Autostart {
+		if executable, err := os.Executable(); err == nil {
+			if err := autostart.SetEnabled(true, executable); err != nil {
+				log.Warn("applying autostart failed", "error", err)
+			}
+		}
+	}
+
 	mygo.App.WhenReady(func() {
 		window := mygo.NewWindow(mygo.WindowOptions{
 			Title:     "totem",
@@ -142,11 +171,33 @@ func Run(cfg Config) error {
 			MinHeight: 480,
 			Content:   myui.View(app.view),
 		})
+		app.window = window
+		app.hotkeys = platformhotkey.NewManager()
+		window.SetAlwaysOnTop(app.settings.AlwaysOnTop)
+		window.OnClose(func(event *mygo.CloseEvent) {
+			if app.settings.TrayEnabled && app.settings.CloseToTray {
+				event.PreventDefault()
+				window.Hide()
+			}
+		})
+		if instance != nil {
+			go func() {
+				for range instance.ShowRequests() {
+					window.Show()
+					window.Focus()
+				}
+			}()
+		}
+		app.refreshTray()
 		go app.clock(window)
 	})
 
 	log.Info("starting totem UI", "vault", vaultPath)
-	return mygo.App.Run()
+	err = mygo.App.Run()
+	if instance != nil {
+		_ = instance.Close()
+	}
+	return err
 }
 
 // clock invalidates the window twice per second so codes and countdowns
@@ -229,6 +280,7 @@ func (a *App) view(c *myui.Context) {
 	a.viewIconDialog(c)
 	a.viewDeleteDialog(c)
 	a.viewInfoDialog(c)
+	a.viewHotkeyDialog(c)
 }
 
 // viewStartup renders the vault unlock or creation modal.
@@ -321,6 +373,7 @@ func (a *App) enterReady() {
 	}
 	a.model = listrow.New(a.vault.Authenticators, mode, collapsed)
 	a.query = ""
+	a.applyHotkeys()
 }
 
 // viewTopBar renders the title, search, view switch and settings action.
@@ -526,6 +579,10 @@ func (a *App) saveVault() {
 	if err := vault.SaveFile(a.vaultPath, a.vault, a.vaultPassword, crypto.DefaultArgon2Params()); err != nil {
 		a.errorBanner = i18n.Errorf(err)
 	}
+	if a.tray != nil {
+		a.tray.SetMenu(a.trayMenu())
+	}
+	a.applyHotkeys()
 }
 
 // tick advances time-dependent state: re-locks expired authenticators and

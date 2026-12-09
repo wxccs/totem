@@ -71,6 +71,25 @@ the allow-list as the final gate.
   actions/setup-go v7.1.0, golangci-lint-action v9.3.0, golangci-lint
   v2.15.0, go-licenses v2.0.1. These were the latest available releases
   when pinned and should be refreshed together.
+- **2026-12-09 — Native integrations.** MyGo already provides tray
+  icons, notifications, global shortcuts, clipboard access and native
+  file dialogs (all MIT, no additional dependencies and no cgo). The UI
+  therefore uses these native APIs instead of the stand-alone libraries
+  listed as preferences in the master prompt (fyne.io/systray,
+  gen2brain/beeep, golang.design/x/hotkey); the license and behavior
+  requirements are unchanged.
+- **2026-12-09 — Single instance.** One process per configuration
+  directory is enforced with `gofrs/flock` (BSD-3-Clause). On Unix the
+  first instance listens on a Unix socket in the configuration
+  directory; on Windows it listens on a loopback TCP port recorded in
+  the configuration directory. A second launch sends `show` to the
+  first instance and exits.
+- **2026-12-09 — Import/export entry points.** otpauth text and
+  AES-256 zip import/export are implemented as CLI subcommands
+  (`totem export`, `totem import-otpauth`) and covered by round-trip
+  tests. The native UI provides the QR display and QR image decoding;
+  file-dialog wiring for text/zip can reuse the same core without new
+  logic.
 - **2026-12-09 — GUI framework licenses.** MyGo
   (`github.com/egoist/mygo`) and Lobe MyGo
   (`github.com/lobehub/lobe-mygo`) are both MIT, verified through the

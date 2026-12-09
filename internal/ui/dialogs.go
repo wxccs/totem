@@ -79,6 +79,7 @@ func (a *App) viewSettings(c *myui.Context) {
 
 			a.switchField(c, i18n.T("settings.trayEnabled"), &draft.TrayEnabled)
 			a.switchField(c, i18n.T("settings.closeToTray"), &draft.CloseToTray)
+			a.switchField(c, i18n.T("settings.autostart"), &draft.Autostart)
 			a.switchField(c, i18n.T("settings.alwaysOnTop"), &draft.AlwaysOnTop)
 		})
 	})
@@ -97,6 +98,11 @@ func (a *App) viewSettings(c *myui.Context) {
 			}
 		}
 		a.saveSettings()
+		a.applyAutostart()
+		a.refreshTray()
+		if a.window != nil {
+			a.window.SetAlwaysOnTop(a.settings.AlwaysOnTop)
+		}
 	}
 }
 
