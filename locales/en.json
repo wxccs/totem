@@ -117,5 +117,16 @@
   "lock.wrong": "Wrong password.",
   "steam.sessionActive": "A Steam session is remembered for this authenticator.",
   "wizard.verify.required": "Tick the box once the codes match.",
-  "wizard.added": "Authenticator added"
+  "wizard.added": "Authenticator added",
+  "tray.show": "Show totem",
+  "tray.authenticators": "Authenticators",
+  "tray.defaultAction": "Default action",
+  "tray.about": "About totem",
+  "tray.quit": "Quit totem",
+  "tray.noAuthenticators": "No authenticators",
+  "tray.aboutBody": "Cross-platform two-factor authenticator (MIT).",
+  "hotkey.title": "Shortcut key",
+  "hotkey.current": "Current shortcut: {keys}",
+  "hotkey.conflict": "Shortcut for {name} failed: {error}",
+  "settings.autostart": "Start at login"
 }

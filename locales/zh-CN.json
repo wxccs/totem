@@ -117,5 +117,16 @@
   "lock.wrong": "密码错误。",
   "steam.sessionActive": "此认证器已记住一个 Steam 会话。",
   "wizard.verify.required": "验证码一致后请勾选复选框。",
-  "wizard.added": "认证器已添加"
+  "wizard.added": "认证器已添加",
+  "tray.show": "显示 totem",
+  "tray.authenticators": "认证器",
+  "tray.defaultAction": "默认动作",
+  "tray.about": "关于 totem",
+  "tray.quit": "退出 totem",
+  "tray.noAuthenticators": "没有认证器",
+  "tray.aboutBody": "跨平台双因素认证器（MIT 许可）。",
+  "hotkey.title": "快捷键",
+  "hotkey.current": "当前快捷键：{keys}",
+  "hotkey.conflict": "{name} 的快捷键注册失败：{error}",
+  "settings.autostart": "登录时启动"
 }

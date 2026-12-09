@@ -26,6 +26,12 @@ type Params struct {
 	Algorithm otp.Algorithm
 	Counter   uint64
 	Icon      string
+
+	// Serial, DeviceID and SteamData carry the type-specific extras used
+	// by Battle.net and Steam export lines.
+	Serial    string
+	DeviceID  string
+	SteamData string
 }
 
 // Parse decodes an otpauth:// URI.
@@ -115,6 +121,9 @@ func Parse(raw string) (*Params, error) {
 		Algorithm: algorithm,
 		Counter:   counter,
 		Icon:      query.Get("icon"),
+		Serial:    query.Get("serial"),
+		DeviceID:  query.Get("deviceid"),
+		SteamData: query.Get("data"),
 	}, nil
 }
 
@@ -164,6 +173,15 @@ func Generate(params *Params) (string, error) {
 	}
 	if params.Icon != "" {
 		query.Set("icon", params.Icon)
+	}
+	if params.Serial != "" {
+		query.Set("serial", params.Serial)
+	}
+	if params.DeviceID != "" {
+		query.Set("deviceid", params.DeviceID)
+	}
+	if params.SteamData != "" {
+		query.Set("data", params.SteamData)
 	}
 
 	uri := url.URL{

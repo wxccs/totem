@@ -48,6 +48,8 @@ func NewRootCmd(logger *slog.Logger) *cobra.Command {
 	root.Flags().BoolVarP(&showVersion, "version", "v", false, "print version information and exit")
 
 	root.AddCommand(newImportCmd(logger, opts))
+	root.AddCommand(newExportCmd(logger, opts))
+	root.AddCommand(newImportOtpAuthCmd(logger, opts))
 
 	log.Debug("root command assembled")
 	return root
