@@ -1,0 +1,78 @@
+# totem
+
+**totem** is a cross-platform (Windows / macOS / Linux) open-source two-factor
+authenticator written in Go. It is the modern successor of WinAuth: it generates
+RFC 6238 / RFC 4226 codes, imports existing WinAuth and Steam authenticators,
+and manages Steam trade confirmations.
+
+The project is built test-first and milestones are tracked in
+[`docs/specs/milestones.md`](docs/specs/milestones.md).
+
+## Features
+
+| Area | Details |
+|---|---|
+| OTP engine | TOTP (RFC 6238) and HOTP (RFC 4226) with SHA-1 / SHA-256 / SHA-512, 6–8 digits |
+| Output variants | Steam 5-character codes, Battle.net 8-digit codes, Trion 6-digit codes |
+| Secret container | Exact SecretData encoding compatible with existing WinAuth exports |
+| Storage | Password-protected vault (Argon2id + AES-256-GCM), per-authenticator locks, atomic writes |
+| WinAuth import | One-shot importer for password-protected `winauth.xml` exports |
+| Interface | Lobe MyGo components; search (Ctrl/Cmd + F) and per-type collapsible groups |
+| System integration | Tray, notifications, per-authenticator global hotkeys, autostart, single instance |
+| Steam | Steam Guard codes plus trade confirmation login, session keep-alive, accept/deny and polling |
+| Internationalization | 12 locales (en source of truth; zh-CN, es, hi, ar, fr, bn, pt, ru, ur, id, de) |
+
+## Screenshots
+
+_Placeholder: screenshots will be added when the UI milestone (M3) lands._
+
+## Building
+
+Requirements: Go 1.27 or newer, GNU Make, a C toolchain where a platform
+dependency requires one.
+
+```sh
+make tools     # install developer tools such as go-licenses
+make build     # builds ./bin/totem with version metadata injected via -ldflags
+./bin/totem -v # prints name, version, Go version, build environment, commit and build time
+```
+
+Common targets:
+
+| Target | Purpose |
+|---|---|
+| `make fmt` | Format all Go files with gofmt |
+| `make lint` | Run go vet and golangci-lint |
+| `make test` | Run the unit tests |
+| `make test-race` | Run the unit tests with the race detector |
+| `make licenses` | Enforce the dependency license allow-list |
+| `make verify-commits` | Verify that HEAD is GPG-signed by a trusted key |
+| `make build` | Build the binary into `./bin` |
+| `make run` | Build and run the binary |
+
+After cloning, run `scripts/bootstrap.sh` once. It enables mandatory commit
+signing (`git config commit.gpgsign true`) and checks that `user.signingkey`
+is configured. All commits must be GPG-signed; CI rejects unsigned commits.
+
+## Repository owner note
+
+The Go module path is `github.com/wxccs/totem`, where `wxccs` is a placeholder
+owner. Update `go.mod` and all import paths if the canonical repository owner
+changes.
+
+## WinAuth compatibility
+
+totem is behaviorally compatible with WinAuth but is implemented as a
+clean-room project: WinAuth is GPL-3.0, so no WinAuth or ykcore source code is
+copied, translated, or mechanically ported here. All behavior is implemented
+from the written specifications in [`docs/specs/`](docs/specs/) and public
+RFC/protocol documentation.
+
+Microsoft, Guild Wars 2 and Okta Verify authenticators use the same RFC 6238
+algorithm as Google Authenticator — add them via the generic TOTP template.
+
+## License
+
+MIT — see [LICENSE](LICENSE). All dependencies must be limited to the
+MIT / BSD-2-Clause / BSD-3-Clause / ISC / Apache-2.0 allow-list, enforced by
+`make licenses`.

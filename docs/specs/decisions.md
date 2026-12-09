@@ -1,0 +1,71 @@
+# Architecture Decision Records
+
+Decisions that are locked, plus choices made where the master prompt was
+silent. New entries append to the "Resolved decisions" section.
+
+## 1. Locked product decisions (no further discussion)
+
+| Decision point | Conclusion |
+|---|---|
+| Configuration storage | **New vault format** (`vault.md`) + **one-shot WinAuth importer** (`winauth-import.md`); the original format is never read or written |
+| Tray | A license-safe library: prefer `fyne.io/systray` (BSD-3, standalone module, does not pull in all of Fyne); fallback `getlantern/systray` (MIT). **Verify the license before importing**; if neither fits the allow-list, report to the user |
+| Global hotkeys | **Only two actions**: copy to clipboard, system notification. No keyboard injection, no advanced scripting |
+| Online enrollment | **No server-side registration of any kind** (Battle.net enroll/restore, Steam enroll, Trion enroll are all excluded). Local generation + import of existing data only |
+| Steam trade confirmations | **Full replication**: login, session keep-alive, confirmation list, accept/deny individually, polling, auto-confirm (`steam.md`) |
+| UI style | Completely redrawn with **Lobe MyGo design language**, not imitating Metro looks; interaction semantics preserved from WinAuth's mature design (`ui.md`) |
+| i18n | en (baseline) + zh-CN + top 10 most-spoken languages (Ethnologue basis, excluding en/zh): **es, hi, ar, fr, bn, pt, ru, ur, id, de** — 12 locales total (`i18n.md`) |
+| Zero-difference type merges | Microsoft / Guild Wars 2 / Okta Verify use exactly the Google Authenticator algorithm, so **no separate types**: generic TOTP + issuer presets in the add wizard + compatibility documentation (`otp.md`) |
+| Project name | **totem** |
+| AGENTS/CLAUDE | The repository root must contain AGENTS.md (full mandatory constraints) and CLAUDE.md (reference to AGENTS.md only), per appendices A/B of the master prompt |
+| **New UI requirement** | The interface must support **search** and **grouping/collapsing by type** (`ui.md`) |
+
+## 2. Dependency allow-list (verify every license before import)
+
+| Purpose | Preferred library | Expected license (must be verified) |
+|---|---|---|
+| CLI | spf13/cobra | Apache-2.0 |
+| Application settings | spf13/viper | MIT |
+| Argon2id / Blowfish / PBKDF2 | golang.org/x/crypto | BSD-3 |
+| Tray | fyne.io/systray (fallback getlantern/systray) | BSD-3 / MIT |
+| System notifications | gen2brain/beeep | MIT |
+| Global hotkeys | golang.design/x/hotkey | MIT |
+| Platform keyring | zalando/go-keyring | MIT |
+| QR generation | skip2/go-qrcode | MIT |
+| QR decoding (images) | makiuchi-d/gozxing | MIT |
+| Encrypted zip import | yeka/zip | MIT |
+| NTP (optional time source) | beevik/ntp | MIT |
+| UUID | google/uuid | BSD-3 |
+| GUI framework and components | MyGo + lobehub/lobe-mygo | **Verify before import**; if either is outside the allow-list → stop and report to the user |
+| YubiKey (M4 optional) | sstallion/go-hid (hidapi binding) | Verify hidapi BSD-3 and the binding library license; do not port ykcore |
+| PGP export (M5 optional) | ProtonMail/go-crypto | MIT (verify) |
+
+Workflow: before `go get`, verify with `go-licenses csv <pkg>` or inspect
+the repository LICENSE; record the conclusion in this file; CI enforces
+the allow-list as the final gate.
+
+## 3. Resolved decisions
+
+- **2026-12-09 — Specs language.** The master prompt says `docs/specs/*`
+  should copy the corresponding sections of the prompt, which is written
+  in Chinese; hard rule 1.4 requires every document to be English. The
+  docs were therefore translated faithfully into English. Content is
+  unchanged; only the language differs.
+- **2026-12-09 — Module path.** `github.com/wxccs/totem` is used as
+  provided in the initial `go.mod`; `wxccs` is treated as a placeholder
+  owner and README notes that imports must be updated if the canonical
+  owner changes.
+- **2026-12-09 — Commit signature verification.** CI imports the public
+  keys matching `scripts/trusted-keys.txt` from
+  `keys.openpgp.org`/`keyserver.ubuntu.com`, then verifies every
+  non-merge commit in the PR range with `git verify-commit --raw` and
+  checks the `VALIDSIG` fingerprint against the trusted list. This
+  avoids depending on GitHub account key binding (the API approach
+  remains permitted by the spec).
+- **2026-12-09 — Build matrix strategy.** GitHub-hosted runners have no
+  windows-arm64 image, so the 3-OS × 2-arch matrix cross-compiles with
+  `CGO_ENABLED=0` on `ubuntu-latest`. If a later milestone introduces
+  cgo-dependent GUI/platform code that cannot cross-compile, native
+  runners will be added per platform and this decision updated.
+- **2026-12-09 — Toolchain pinning.** Go version comes from `go.mod`
+  (`go-version-file`); golangci-lint is pinned to v2.15.0 in CI to match
+  the local toolchain.

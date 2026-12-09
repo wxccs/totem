@@ -1,0 +1,7 @@
+# SPDX license identifiers permitted for direct and transitive dependencies.
+# Keep in sync with AGENTS.md section 2.1.
+MIT
+BSD-2-Clause
+BSD-3-Clause
+ISC
+Apache-2.0

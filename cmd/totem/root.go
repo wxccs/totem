@@ -1,0 +1,49 @@
+package main
+
+import (
+	"fmt"
+	"log/slog"
+
+	"github.com/spf13/cobra"
+
+	"github.com/wxccs/totem/internal/logging"
+)
+
+// options holds global flag values shared by all subcommands.
+type options struct {
+	configPath string
+	minimize   bool
+}
+
+// NewRootCmd builds the root command tree.
+func NewRootCmd(logger *slog.Logger) *cobra.Command {
+	const fn = "cmd.totem.NewRootCmd"
+	log := logging.WithFn(logger, fn)
+
+	opts := &options{}
+	var showVersion bool
+
+	root := &cobra.Command{
+		Use:           "totem",
+		Short:         "Cross-platform two-factor authenticator",
+		Long:          "totem is a cross-platform two-factor authenticator that generates RFC 6238 / RFC 4226 codes and manages Steam trade confirmations.",
+		SilenceUsage:  true,
+		SilenceErrors: true,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if showVersion {
+				_, err := fmt.Fprintln(cmd.OutOrStdout(), currentVersionInfo().String())
+				return err
+			}
+			return cmd.Help()
+		},
+	}
+
+	root.PersistentFlags().StringVar(&opts.configPath, "config", "", "path to the settings file")
+	root.PersistentFlags().BoolVar(&opts.minimize, "minimize", false, "start minimized")
+	root.Flags().BoolVarP(&showVersion, "version", "v", false, "print version information and exit")
+
+	root.AddCommand(newImportCmd(logger))
+
+	log.Debug("root command assembled")
+	return root
+}

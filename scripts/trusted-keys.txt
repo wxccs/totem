@@ -1,0 +1,4 @@
+# GPG fingerprints trusted for commit signature verification.
+# CI imports the matching public keys and checks every commit signature
+# against this list. Add one fingerprint per line.
+435A551B6BF26A41DCABBAC8DBCEF85E7A6ECFEC
