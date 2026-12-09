@@ -41,7 +41,9 @@ jobs:
 
   darwin:
     name: macOS build (arm64, Totem.app)
-    runs-on: macos-14
+    # macos-13 is the hosted x86_64 runner; the arm64 binary is
+    # cross-compiled, which needs no cgo.
+    runs-on: macos-13
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-go@v7.1.0

@@ -104,7 +104,9 @@ the allow-list as the final gate.
   `Totem-X.Y.Z-linux-amd64.tar.gz` (binary, LICENSE, README),
   `Totem-X.Y.Z-darwin-arm64.zip` (`Totem.app` with `Info.plist`,
   `Contents/MacOS/totem` and an `AppIcon.icns` built with `iconutil`,
-  ad-hoc signed, not notarized) and
+  ad-hoc signed, not notarized; the app is built on the macos-13
+  x86_64 runner with a darwin/arm64 cross-compile because the account
+  cannot acquire macos-14 arm64 runners) and
   `Totem-X.Y.Z-windows-amd64.zip` (`totem.exe` with the icon embedded
   via `github.com/akavel/rsrc` (MIT) from `assets/icons/totem.ico`, built
   with `-H windowsgui` so no console window appears). The GUI subsystem
