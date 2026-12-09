@@ -305,3 +305,11 @@ the allow-list as the final gate.
   UI export requires a plaintext warning confirmation and skips locked
   and Trion entries, reporting both counts; the CLI continues to unlock
   locked entries interactively before exporting.
+- **2026-12-09 — macOS release runner and v1.0.0 re-release.** The
+  `macos-13` hosted runner no longer assigned jobs (a macOS build stayed
+  queued for hours), so `.github/workflows/release.yml` uses
+  `macos-latest` and keeps the explicit `GOOS=darwin GOARCH=arm64`
+  cross-compile, which needs no cgo. The first release is re-issued as
+  v1.0.0 from the current `main` commit rather than introducing a
+  separate 1.1.0 tag: no v1.0.0 release had been published, the tag was
+  re-signed and force-updated, and the v1.1.0 tag was removed.
