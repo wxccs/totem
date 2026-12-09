@@ -17,3 +17,7 @@ coverage.*
 
 # Local scratch space
 _tmp/
+
+# Python fixture tooling
+__pycache__/
+*.pyc

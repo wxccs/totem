@@ -1,0 +1,9 @@
+{
+  "expected_hex": "942c8f6e6d13e7b41401872e0d3750f41c7514cbc91a2101d03f7e6207f5ce0c",
+  "iterations": 2,
+  "keyLen": 32,
+  "memoryKiB": 1024,
+  "parallelism": 1,
+  "password": "totem-fixture-password-do-not-use",
+  "salt_hex": "00112233445566778899aabbccddeeff"
+}
