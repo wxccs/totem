@@ -33,7 +33,7 @@ jobs:
           cp LICENSE README.md dist/
           tar -C dist -czf "Totem-${version}-linux-amd64.tar.gz" .
           mv "Totem-${version}-linux-amd64.tar.gz" dist/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: linux-amd64
           path: dist/Totem-*-linux-amd64.tar.gz
@@ -100,7 +100,7 @@ jobs:
           codesign --force --deep --sign - Totem.app
           codesign --verify --deep --strict Totem.app
           ditto -c -k --keepParent Totem.app "dist/Totem-${version}-darwin-arm64.zip"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: darwin-arm64
           path: dist/Totem-*-darwin-arm64.zip
@@ -134,7 +134,7 @@ jobs:
           cp LICENSE README.md dist/
           (cd dist && zip -q "../Totem-${version}-windows-amd64.zip" totem.exe LICENSE README.md)
           mv "Totem-${version}-windows-amd64.zip" dist/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: windows-amd64
           path: dist/Totem-*-windows-amd64.zip
@@ -145,7 +145,7 @@ jobs:
     needs: [linux, darwin, windows]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8.0.2
         with:
           path: artifacts
           merge-multiple: true
