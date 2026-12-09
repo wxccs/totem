@@ -311,3 +311,29 @@ func TestMergeIntoVault(t *testing.T) {
 		t.Error("existing authenticator was modified during merge")
 	}
 }
+
+func TestImportHexHashLayout(t *testing.T) {
+	result := importFixture(t, "winauth_hexhash.xml", Options{
+		Password:                  configPassword,
+		PerAuthenticatorPasswords: map[string]string{hotpID: perAuthPassword},
+	})
+	if len(result.Authenticators) != 8 {
+		t.Errorf("imported %d authenticators, want 8", len(result.Authenticators))
+	}
+	if google := findByID(result, googleID); google == nil || string(google.Secret) != "12345678901234567890" {
+		t.Errorf("Google entry = %+v", google)
+	}
+}
+
+func TestImportSeqSaltLayerLayout(t *testing.T) {
+	result := importFixture(t, "winauth_seqsalt.xml", Options{
+		Password:                  configPassword,
+		PerAuthenticatorPasswords: map[string]string{hotpID: perAuthPassword},
+	})
+	if len(result.Authenticators) != 8 {
+		t.Errorf("imported %d authenticators, want 8", len(result.Authenticators))
+	}
+	if trion := findByID(result, trionID); trion == nil || string(trion.Secret) != trionSecretText {
+		t.Errorf("Trion entry = %+v", trion)
+	}
+}

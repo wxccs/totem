@@ -247,7 +247,10 @@ func decryptPayload(raw, password string) ([]byte, error) {
 }
 
 // decryptWINAUTH3 decrypts the password layer of the v3 layout and verifies
-// the SHA-256 integrity hash.
+// the SHA-256 integrity hash. WinAuth variants differ in whether the layer
+// carries its own salt prefix and in what the hash covers (the raw inner
+// bytes or their hex text, in either case), so every documented combination
+// is tried and only an integrity match is accepted.
 func decryptWINAUTH3(raw, password string) ([]byte, error) {
 	const headerLen = len(winauth3MagicHex)
 	if len(raw) < headerLen+16+64+16 {
@@ -255,43 +258,97 @@ func decryptWINAUTH3(raw, password string) ([]byte, error) {
 	}
 
 	body := raw[headerLen:]
-	saltHex := body[:16]
 	hashHex := body[16:80]
 	layered := body[80:]
 	if len(layered) < 16 {
 		return nil, fmt.Errorf("%w: truncated password layer", ErrWrongPassword)
 	}
-	layerSaltHex := layered[:16]
-	cipherHex := layered[16:]
 
-	salt, err := hex.DecodeString(saltHex)
+	salt, err := hex.DecodeString(body[:16])
 	if err != nil {
 		return nil, fmt.Errorf("%w: invalid sequence salt", ErrWrongPassword)
 	}
-	layerSalt, err := hex.DecodeString(layerSaltHex)
-	if err != nil {
-		return nil, fmt.Errorf("%w: invalid layer salt", ErrWrongPassword)
+
+	type layerVariant struct {
+		salt   []byte
+		cipher []byte
 	}
-	ciphertext, err := hex.DecodeString(cipherHex)
-	if err != nil {
-		return nil, fmt.Errorf("%w: invalid password layer ciphertext", ErrWrongPassword)
+	variants := make([]layerVariant, 0, 2)
+	if layerSalt, err := hex.DecodeString(layered[:16]); err == nil {
+		if ciphertext, err := hex.DecodeString(layered[16:]); err == nil && len(ciphertext) > 0 {
+			variants = append(variants, layerVariant{salt: layerSalt, cipher: ciphertext})
+		}
+	}
+	if ciphertext, err := hex.DecodeString(layered); err == nil && len(ciphertext) > 0 {
+		variants = append(variants, layerVariant{salt: salt, cipher: ciphertext})
 	}
 
-	key := crypto.DerivePBKDF2Key([]byte(password), layerSalt, crypto.PBKDF2Iterations, crypto.PBKDF2KeyLen)
-	plaintextHex, err := crypto.DecryptBlowfishECBISO10126(key, ciphertext)
-	if err != nil {
-		return nil, ErrWrongPassword
+	for _, variant := range variants {
+		key := crypto.DerivePBKDF2Key([]byte(password), variant.salt,
+			crypto.PBKDF2Iterations, crypto.PBKDF2KeyLen)
+		plaintext, err := crypto.DecryptBlowfishECBISO10126(key, variant.cipher)
+		if err != nil {
+			continue
+		}
+		for _, inner := range payloadCandidates(plaintext) {
+			if integrityMatches(hashHex, inner, salt, variant.salt) {
+				return inner, nil
+			}
+		}
 	}
-	innerXML, err := hex.DecodeString(string(plaintextHex))
-	if err != nil {
-		return nil, ErrWrongPassword
-	}
+	return nil, ErrWrongPassword
+}
 
-	digest := sha256.Sum256(append(salt, innerXML...))
-	if hex.EncodeToString(digest[:]) != strings.ToLower(hashHex) {
-		return nil, ErrWrongPassword
+// payloadCandidates interprets decrypted layer bytes as the inner XML: a
+// hex text (WinAuth's Convert.ToHexString output) or the raw bytes.
+func payloadCandidates(plaintext []byte) [][]byte {
+	candidates := make([][]byte, 0, 2)
+	trimmed := strings.TrimSpace(string(plaintext))
+	if trimmed != "" && len(trimmed)%2 == 0 && isHexText(trimmed) {
+		if decoded, err := hex.DecodeString(trimmed); err == nil {
+			candidates = append(candidates, decoded)
+		}
 	}
-	return innerXML, nil
+	candidates = append(candidates, plaintext)
+	return candidates
+}
+
+// isHexText reports whether every byte is an ASCII hex digit.
+func isHexText(text string) bool {
+	for _, r := range text {
+		switch {
+		case r >= '0' && r <= '9', r >= 'a' && r <= 'f', r >= 'A' && r <= 'F':
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// integrityMatches checks the SHA-256 integrity hash over a salt and the
+// inner payload, trying the raw bytes and their upper- and lower-case hex
+// text.
+func integrityMatches(expectedHex string, inner []byte, salts ...[]byte) bool {
+	lower := hex.EncodeToString(inner)
+	representations := [][]byte{
+		inner,
+		[]byte(lower),
+		[]byte(strings.ToUpper(lower)),
+	}
+	for _, salt := range salts {
+		if len(salt) == 0 {
+			continue
+		}
+		for _, representation := range representations {
+			hash := sha256.New()
+			hash.Write(salt)
+			hash.Write(representation)
+			if strings.EqualFold(hex.EncodeToString(hash.Sum(nil)), expectedHex) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // decryptLegacyV2 decrypts the v2 layout with the MD5-derived key.

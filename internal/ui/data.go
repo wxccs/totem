@@ -71,10 +71,19 @@ func (a *App) viewDataFlowDialog(c *myui.Context) {
 			display.Text(c, hint, display.TextProps{
 				Type: display.TextSecondary, FontSize: 12,
 			})
-			field.InputPassword(c, &flow.password, field.InputProps{Placeholder: passwordLabel})
+			field.InputPassword(c, &flow.password, field.InputProps{Placeholder: passwordLabel}).
+				OnSubmit(func() {
+					if !flow.busy {
+						a.submitDataFlow()
+					}
+				})
 			if flow.kind == dataFlowExport {
 				field.InputPassword(c, &flow.confirm, field.InputProps{
 					Placeholder: i18n.T("data.export.confirm"),
+				}).OnSubmit(func() {
+					if !flow.busy {
+						a.submitDataFlow()
+					}
 				})
 			}
 			if flow.errorMsg != "" {

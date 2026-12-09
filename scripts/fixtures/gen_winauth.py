@@ -56,17 +56,43 @@ def xor_hex(text: str) -> str:
     return hashlib.sha1(text.encode()).hexdigest()
 
 
-def encrypt_winauth3(xml_bytes: bytes, password: str, rng: random.Random) -> str:
-    """Encrypt XML bytes in the WinAuth password-layer format."""
+def encrypt_winauth3(
+    xml_bytes: bytes,
+    password: str,
+    rng: random.Random,
+    *,
+    layer_salt_included: bool = True,
+    hash_style: str = "raw",
+    payload_hex_upper: bool = False,
+) -> str:
+    """Encrypt XML bytes in a WinAuth password-layer layout.
+
+    hash_style selects what the SHA-256 integrity hash covers: the raw XML
+    bytes ("raw"), or the hex text of the XML in upper or lower case, as
+    WinAuth's Convert.ToHexString writes it.
+    """
     header_salt = bytes(rng.randrange(256) for _ in range(8))
     layer_salt = bytes(rng.randrange(256) for _ in range(8))
+    key_salt = layer_salt if layer_salt_included else header_salt
     key = hashlib.pbkdf2_hmac(
-        "sha1", password.encode("utf-8"), layer_salt, 2000, dklen=256
+        "sha1", password.encode("utf-8"), key_salt, 2000, dklen=256
     )
-    plaintext_hex = xml_bytes.hex().encode("ascii")
+    hex_text = xml_bytes.hex().upper() if payload_hex_upper else xml_bytes.hex()
+    plaintext_hex = hex_text.encode("ascii")
     ciphertext = encrypt_ecb_iso10126(key, plaintext_hex, rng)
-    digest = hashlib.sha256(header_salt + xml_bytes).hexdigest()
-    layer = layer_salt.hex() + ciphertext.hex()
+
+    if hash_style == "raw":
+        hashed = xml_bytes
+    elif hash_style == "hex_upper":
+        hashed = xml_bytes.hex().upper().encode("ascii")
+    elif hash_style == "hex_lower":
+        hashed = xml_bytes.hex().lower().encode("ascii")
+    else:
+        raise ValueError(f"unknown hash style {hash_style}")
+
+    digest = hashlib.sha256(header_salt + hashed).hexdigest()
+    layer = (layer_salt.hex() if layer_salt_included else "")
+    layer += ciphertext.hex()
     return WINAUTH3_MAGIC_HEX + header_salt.hex() + digest + layer
 
 
@@ -262,6 +288,33 @@ def main() -> None:
     )
     (OUTPUT_DIR / "winauth_v2.xml").write_text(v2, encoding="utf-8")
 
+    # Real WinAuth 3.x hashes the uppercase hex text of the XML (as
+    # Convert.ToHexString writes it) and keeps a per-layer salt.
+    hexhash = encrypt_winauth3(
+        config_bytes,
+        CONFIG_PASSWORD,
+        RNG,
+        hash_style="hex_upper",
+        payload_hex_upper=True,
+    )
+    (OUTPUT_DIR / "winauth_hexhash.xml").write_text(
+        '<WinAuth version="3.6">\n  '
+        f'<data encrypted="y" sha1="{xor_hex(config)}">{hexhash}</data>\n'
+        "</WinAuth>\n",
+        encoding="utf-8",
+    )
+
+    # A layout variant without the per-layer salt prefix.
+    seqsalt = encrypt_winauth3(
+        config_bytes, CONFIG_PASSWORD, RNG, layer_salt_included=False
+    )
+    (OUTPUT_DIR / "winauth_seqsalt.xml").write_text(
+        '<WinAuth version="3.6">\n  '
+        f'<data encrypted="y" sha1="{xor_hex(config)}">{seqsalt}</data>\n'
+        "</WinAuth>\n",
+        encoding="utf-8",
+    )
+
     v3_ciphertext = encrypt_winauth3(plain_bytes, CONFIG_PASSWORD, RNG)
     v3_root = (
         '<WinAuth version="3.0" encrypted="y">'
@@ -270,7 +323,8 @@ def main() -> None:
     )
     (OUTPUT_DIR / "winauth_v3root.xml").write_text(v3_root, encoding="utf-8")
 
-    print("wrote winauth_password.xml, winauth_plain.xml, winauth_v2.xml, winauth_v3root.xml")
+    print("wrote winauth_password.xml, winauth_hexhash.xml, winauth_seqsalt.xml,")
+    print("      winauth_plain.xml, winauth_v2.xml, winauth_v3root.xml")
 
 
 if __name__ == "__main__":

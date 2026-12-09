@@ -239,7 +239,7 @@ func (a *App) viewLockDialog(c *myui.Context) {
 		myui.Column(c).Gap(12).Children(func() {
 			field.InputPassword(c, &a.lockPassword, field.InputProps{
 				Placeholder: i18n.T("lock.passwordLabel"),
-			})
+			}).OnSubmit(func() { a.submitLockDialog(c) })
 			if a.lockError != "" {
 				feedback.Alert(c, a.lockError, feedback.AlertProps{Type: feedback.Error})
 			}

@@ -71,6 +71,19 @@ the allow-list as the final gate.
   actions/setup-go v7.1.0, golangci-lint-action v9.3.0, golangci-lint
   v2.15.0, go-licenses v2.0.1. These were the latest available releases
   when pinned and should be refreshed together.
+- **2026-12-09 — WinAuth password-layer variants.** A real WinAuth 3.6
+  export showed that the `<data>` SHA-1 attribute is the SHA-1 of the raw
+  ciphertext bytes, and the written spec's `SHA256(salt ‖ 明文hex)`
+  hashes the hex text of the inner payload, not its raw bytes. The
+  importer now tries the documented layout alternatives and accepts only
+  an integrity match: with or without the per-layer salt prefix, and with
+  the SHA-256 hash covering the raw payload or its upper-/lower-case hex
+  text. New fixtures (`winauth_hexhash.xml`, `winauth_seqsalt.xml`) pin
+  these layouts. The original fixture (raw-byte hash) still imports.
+- **2026-12-09 — Enter submits password dialogs.** Every password field
+  in the data import/export dialogs, the vault unlock/create dialogs and
+  the per-authenticator lock dialog now submits on Enter through the
+  framework's OnSubmit hook.
 - **2026-12-09 — UI import/export and totem backup.** The native UI now
   exposes data flows: an "Import / Export…" menu in the bottom bar and a
   Data section in Settings. WinAuth XML import picks a file, asks for its

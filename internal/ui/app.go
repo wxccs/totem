@@ -341,11 +341,12 @@ func (a *App) viewStartup(c *myui.Context) {
 		Title: title, Width: 420, NoFooter: true,
 	}, func() {
 		myui.Column(c).Gap(12).Children(func() {
-			field.InputPassword(c, &a.startupPassword, field.InputProps{Placeholder: passwordLabel})
+			field.InputPassword(c, &a.startupPassword, field.InputProps{Placeholder: passwordLabel}).
+				OnSubmit(a.submitStartup)
 			if a.phase == phaseCreate {
 				field.InputPassword(c, &a.startupConfirm, field.InputProps{
 					Placeholder: i18n.T("vault.create.confirm"),
-				})
+				}).OnSubmit(a.submitStartup)
 			}
 			if a.startupError != "" {
 				feedback.Alert(c, a.startupError, feedback.AlertProps{Type: feedback.Error})
