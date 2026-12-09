@@ -189,6 +189,7 @@ func Run(cfg Config) error {
 	registerUIFonts(logger)
 
 	width, height, maximized := initialWindowSize(app.settings)
+	position := initialWindowPosition(app.settings)
 
 	mygo.App.WhenReady(func() {
 		applyAppLocale(app.settings.Language)
@@ -199,6 +200,7 @@ func Run(cfg Config) error {
 			MinWidth:  minWindowWidth,
 			MinHeight: minWindowHeight,
 			Maximized: maximized,
+			Position:  position,
 			Content:   myui.View(app.view),
 		})
 		app.window = window

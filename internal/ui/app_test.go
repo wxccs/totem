@@ -371,18 +371,32 @@ func TestInitialWindowSize(t *testing.T) {
 
 func TestUpdateWindowState(t *testing.T) {
 	window := settings.Window{W: 700, H: 600}
-	updateWindowState(&window, 840, 660, false)
-	if window.W != 840 || window.H != 660 || window.Maximized {
+	updateWindowState(&window, 120, 80, 840, 660, false)
+	if window.W != 840 || window.H != 660 || window.X != 120 || window.Y != 80 || window.Maximized {
 		t.Errorf("normal resize = %+v", window)
 	}
 
-	updateWindowState(&window, 1920, 1080, true)
-	if !window.Maximized || window.W != 840 || window.H != 660 {
-		t.Errorf("maximized resize = %+v, want the normal size kept", window)
+	updateWindowState(&window, 1920, 1080, 1920, 1080, true)
+	if !window.Maximized || window.W != 840 || window.H != 660 || window.X != 120 || window.Y != 80 {
+		t.Errorf("maximized resize = %+v, want the normal geometry kept", window)
 	}
 
-	updateWindowState(&window, 100, 100, false)
-	if window.W != 840 || window.H != 660 || window.Maximized {
-		t.Errorf("tiny resize = %+v, want the minimum not applied", window)
+	updateWindowState(&window, 121, 81, 100, 100, false)
+	if window.W != 840 || window.H != 660 || window.X != 121 || window.Y != 81 || window.Maximized {
+		t.Errorf("tiny resize = %+v, want the size clamped and the position kept", window)
+	}
+}
+
+func TestInitialWindowPosition(t *testing.T) {
+	empty := settings.Default()
+	if point := initialWindowPosition(empty); point != nil {
+		t.Errorf("first launch position = %+v, want centered", point)
+	}
+
+	saved := settings.Default()
+	saved.Window = settings.Window{X: 240, Y: 120}
+	point := initialWindowPosition(saved)
+	if point == nil || point.X != 240 || point.Y != 120 {
+		t.Errorf("saved position = %+v", point)
 	}
 }

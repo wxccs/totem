@@ -81,9 +81,11 @@ the allow-list as the final gate.
   edited together from the row context menu ("Edit…"), which replaced
   the separate Rename and Change Icon entries. The window opens at the
   minimum width on first launch; subsequent launches restore the last
-  normal width and height from `settings.window`, including the
-  maximized state. The geometry is written when the window closes and
-  when the app quits; while maximized, the last normal size is kept. JetBrains Mono (OFL-1.1)
+  normal position, width and height from `settings.window`, including
+  the maximized state. The position is tracked on window move events
+  and together with the size written when the window closes and when
+  the app quits; while maximized, the last normal geometry is kept. A
+  saved (0,0) position counts as unset so the window stays centered. JetBrains Mono (OFL-1.1)
   draws digits and Latin text and Source Han Sans SC (思源黑体, OFL-1.1)
   supplies Chinese glyphs through a font fallback list. Both fonts are
   embedded assets under `assets/fonts/` with their OFL texts; OFL-1.1 is

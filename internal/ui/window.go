@@ -16,6 +16,16 @@ const (
 	defaultWindowHeight = 640
 )
 
+// initialWindowPosition returns the saved top-left corner, or nil to center
+// the window. A saved (0,0) counts as unset, matching the framework's own
+// centering rule.
+func initialWindowPosition(s settings.Settings) *mygo.Point {
+	if s.Window.X == 0 && s.Window.Y == 0 {
+		return nil
+	}
+	return &mygo.Point{X: s.Window.X, Y: s.Window.Y}
+}
+
 // initialWindowSize derives the startup geometry from the saved settings.
 // A first launch opens at the minimum width; a saved size is restored when
 // it is at least the minimum.
@@ -38,7 +48,17 @@ func (a *App) trackWindowSize(window *mygo.Window) {
 			return
 		}
 		width, height := window.Size()
-		updateWindowState(&a.settings.Window, width, height, false)
+		x, y := window.Position()
+		updateWindowState(&a.settings.Window, x, y, width, height, false)
+	})
+	window.OnMove(func() {
+		if a.headless || window.IsMaximized() {
+			return
+		}
+		x, y := window.Position()
+		if x != 0 || y != 0 {
+			a.settings.Window.X, a.settings.Window.Y = x, y
+		}
 	})
 }
 
@@ -48,15 +68,22 @@ func (a *App) persistWindowSize(window *mygo.Window) {
 		return
 	}
 	width, height := window.Size()
-	updateWindowState(&a.settings.Window, width, height, window.IsMaximized())
+	x, y := window.Position()
+	updateWindowState(&a.settings.Window, x, y, width, height, window.IsMaximized())
 	a.saveSettings()
 }
 
 // updateWindowState records the geometry, keeping the last normal size
 // while maximized.
-func updateWindowState(w *settings.Window, width, height int, maximized bool) {
+func updateWindowState(w *settings.Window, x, y, width, height int, maximized bool) {
 	w.Maximized = maximized
-	if !maximized && width >= minWindowWidth && height >= minWindowHeight {
+	if maximized {
+		return
+	}
+	if width >= minWindowWidth && height >= minWindowHeight {
 		w.W, w.H = width, height
+	}
+	if x != 0 || y != 0 {
+		w.X, w.Y = x, y
 	}
 }
