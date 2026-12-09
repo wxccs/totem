@@ -71,11 +71,17 @@ var ErrUnsupportedSource = errors.New("qr: unsupported image source")
 // DecodeSource decodes a QR image from a file path, a data URI or an
 // http(s) URL.
 func DecodeSource(source string) (string, error) {
+	return DecodeSourceWith(source, nil)
+}
+
+// DecodeSourceWith is DecodeSource with a caller-supplied HTTP client for
+// http(s) sources, for example one built from the upstream proxy setting.
+func DecodeSourceWith(source string, client *http.Client) (string, error) {
 	switch {
 	case strings.HasPrefix(source, "data:"):
 		return decodeDataURI(source)
 	case strings.HasPrefix(source, "http://"), strings.HasPrefix(source, "https://"):
-		return decodeURL(source)
+		return decodeURL(source, client)
 	case source != "":
 		return DecodeFile(source)
 	default:
@@ -120,8 +126,10 @@ func decodeDataURI(uri string) (string, error) {
 }
 
 // decodeURL downloads and decodes a QR image.
-func decodeURL(rawURL string) (string, error) {
-	client := &http.Client{Timeout: httpTimeout}
+func decodeURL(rawURL string, client *http.Client) (string, error) {
+	if client == nil {
+		client = &http.Client{Timeout: httpTimeout}
+	}
 	response, err := client.Get(rawURL)
 	if err != nil {
 		return "", fmt.Errorf("qr: fetching %s: %w", rawURL, err)

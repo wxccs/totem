@@ -162,5 +162,11 @@
   "steam.failed": "Steam অনুরোধ ব্যর্থ: {error}",
   "update.available": "totem {version} উপলব্ধ।",
   "settings.apply": "প্রয়োগ করুন",
-  "steam.error.rejected": "Steam অনুরোধ প্রত্যাখ্যান করেছে (ঝুঁকি নিয়ন্ত্রণ)। কয়েক মিনিট অপেক্ষা করুন, একবার অফিসিয়াল অ্যাপে সাইন ইন করুন, তারপর আবার চেষ্টা করুন।"
+  "steam.error.rejected": "Steam অনুরোধ প্রত্যাখ্যান করেছে (ঝুঁকি নিয়ন্ত্রণ)। কয়েক মিনিট অপেক্ষা করুন, একবার অফিসিয়াল অ্যাপে সাইন ইন করুন, তারপর আবার চেষ্টা করুন।",
+  "settings.proxy": "আপস্ট্রিম অনুরোধের জন্য প্রক্সি",
+  "settings.proxy.system": "সিস্টেম প্রক্সি ব্যবহার করুন",
+  "settings.proxy.none": "প্রক্সি নেই",
+  "settings.proxy.manual": "ম্যানুয়াল প্রক্সি",
+  "settings.proxy.url": "প্রক্সি URL (http:// বা socks5://)",
+  "settings.proxy.invalid": "অবৈধ প্রক্সি সেটিং: {error}"
 }

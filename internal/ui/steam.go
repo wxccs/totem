@@ -62,7 +62,7 @@ func (a *App) openSteamDialog(auth *vault.Authenticator) {
 		pollMinutes: float64(a.settings.Steam.PollMinutes),
 		pollAction:  a.settings.Steam.PollAction,
 	}
-	a.steamClient = steam.New(steam.Config{})
+	a.steamClient = steam.New(steam.Config{Proxy: a.steamProxy()})
 	a.configureSteamClient(auth)
 
 	var session steamSession
@@ -531,7 +531,7 @@ func (a *App) steamPollerFor(auth *vault.Authenticator) *steam.Poller {
 
 // startSteamPoller begins background polling for one authenticator.
 func (a *App) startSteamPoller(auth *vault.Authenticator) {
-	client := steam.New(steam.Config{})
+	client := steam.New(steam.Config{Proxy: a.steamProxy()})
 	a.configureSteamClientWith(client, auth)
 
 	minutes := a.settings.Steam.PollMinutes

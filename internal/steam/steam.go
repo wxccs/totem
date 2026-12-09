@@ -68,6 +68,9 @@ type Config struct {
 	CommunityURL string
 	APIURL       string
 	HTTPClient   *http.Client
+	// Proxy selects the proxy for the default HTTP client. Nil keeps the
+	// system proxy.
+	Proxy func(*http.Request) (*url.URL, error)
 }
 
 // Account is the persisted Steam authenticator state.
@@ -121,7 +124,8 @@ func New(cfg Config) *Client {
 		client.apiURL = defaultAPIURL
 	}
 	if client.httpClient == nil {
-		client.httpClient = &http.Client{Timeout: 30 * time.Second}
+		transport := &http.Transport{Proxy: cfg.Proxy}
+		client.httpClient = &http.Client{Transport: transport, Timeout: 30 * time.Second}
 	}
 	return client
 }

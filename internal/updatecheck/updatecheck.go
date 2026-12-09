@@ -22,8 +22,15 @@ type Result struct {
 	ReleaseURL      string
 }
 
-// Check queries the release endpoint. A dev build never reports an update.
+// Check queries the release endpoint with the default HTTP client. A dev
+// build never reports an update.
 func Check(ctx context.Context, releaseURL, currentVersion string) (*Result, error) {
+	return CheckWithClient(ctx, nil, releaseURL, currentVersion)
+}
+
+// CheckWithClient is Check with a caller-supplied HTTP client, for example
+// one built from the upstream proxy setting.
+func CheckWithClient(ctx context.Context, client *http.Client, releaseURL, currentVersion string) (*Result, error) {
 	if releaseURL == "" {
 		releaseURL = DefaultReleaseURL
 	}
@@ -35,7 +42,9 @@ func Check(ctx context.Context, releaseURL, currentVersion string) (*Result, err
 	request.Header.Set("Accept", "application/vnd.github+json")
 	request.Header.Set("User-Agent", "totem-update-check")
 
-	client := &http.Client{Timeout: 15 * time.Second}
+	if client == nil {
+		client = &http.Client{Timeout: 15 * time.Second}
+	}
 	response, err := client.Do(request)
 	if err != nil {
 		return nil, fmt.Errorf("updatecheck: fetching releases: %w", err)

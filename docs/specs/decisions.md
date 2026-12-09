@@ -71,6 +71,16 @@ the allow-list as the final gate.
   actions/setup-go v7.1.0, golangci-lint-action v9.3.0, golangci-lint
   v2.15.0, go-licenses v2.0.1. These were the latest available releases
   when pinned and should be refreshed together.
+- **2026-12-09 — Upstream proxy setting.** `settings.json` gains
+  `proxy: {mode: "system"|"none"|"manual", url}` (default `system`,
+  preserving the previous environment-proxy behavior). A shared
+  `internal/netconfig` builds the HTTP clients for Steam, the update
+  check, QR image URLs and the CLI `update-check`, so all upstream
+  requests follow one choice: no proxy, the system proxy, or a manual
+  address (http/https/socks5). Invalid manual addresses are refused at
+  Apply/OK time with a banner, and the running app falls back to the
+  system proxy for that request. This extends the settings list beyond
+  the original prompt, as requested by the user.
 - **2026-12-09 — Steam enrollment scope change (user decision).** The
   master prompt lists Steam AddAuthenticator/FinalizeAddAuthenticator as
   out of scope; the user explicitly requested registration support, so

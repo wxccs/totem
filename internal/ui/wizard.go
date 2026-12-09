@@ -316,7 +316,7 @@ func (a *App) parseWizardInputs(w *wizardState) bool {
 // decodeWizardQR decodes a QR image and fills the wizard fields.
 func (a *App) decodeWizardQR(w *wizardState) {
 	w.errorMsg = ""
-	decoded, err := qr.DecodeSource(strings.TrimSpace(w.qrSource))
+	decoded, err := qr.DecodeSourceWith(strings.TrimSpace(w.qrSource), a.upstreamClient(10*time.Second))
 	if err != nil {
 		w.errorMsg = i18n.Format("wizard.input.decodeError", map[string]string{"error": err.Error()})
 		return

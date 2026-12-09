@@ -162,5 +162,11 @@
   "steam.failed": "Steam request failed: {error}",
   "update.available": "totem {version} is available.",
   "settings.apply": "Apply",
-  "steam.error.rejected": "Steam rejected the request (risk control). Wait a few minutes, sign in once with the official app, then retry."
+  "steam.error.rejected": "Steam rejected the request (risk control). Wait a few minutes, sign in once with the official app, then retry.",
+  "settings.proxy": "Proxy for upstream requests",
+  "settings.proxy.system": "Use system proxy",
+  "settings.proxy.none": "No proxy",
+  "settings.proxy.manual": "Manual proxy",
+  "settings.proxy.url": "Proxy URL (http:// or socks5://)",
+  "settings.proxy.invalid": "Invalid proxy setting: {error}"
 }

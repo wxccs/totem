@@ -162,5 +162,11 @@
   "steam.failed": "Permintaan Steam gagal: {error}",
   "update.available": "totem {version} tersedia.",
   "settings.apply": "Terapkan",
-  "steam.error.rejected": "Steam menolak permintaan (kontrol risiko). Tunggu beberapa menit, masuk sekali dengan aplikasi resmi, lalu coba lagi."
+  "steam.error.rejected": "Steam menolak permintaan (kontrol risiko). Tunggu beberapa menit, masuk sekali dengan aplikasi resmi, lalu coba lagi.",
+  "settings.proxy": "Proksi untuk permintaan eksternal",
+  "settings.proxy.system": "Gunakan proksi sistem",
+  "settings.proxy.none": "Tanpa proksi",
+  "settings.proxy.manual": "Proksi manual",
+  "settings.proxy.url": "URL proksi (http:// atau socks5://)",
+  "settings.proxy.invalid": "Pengaturan proksi tidak valid: {error}"
 }

@@ -34,6 +34,7 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	original.TimeSource = "ntp"
 	original.ViewMode = "grouped"
 	original.CollapsedTypes = []string{"steam", "hotp"}
+	original.Proxy = ProxySettings{Mode: "manual", URL: "http://127.0.0.1:8080"}
 	original.Window = Window{X: 10, Y: 20, W: 900, H: 700, Maximized: true}
 	original.Steam = SteamSettings{PollMinutes: 3, PollAction: "autoconfirm"}
 	original.UpdateCheck = UpdateCheck{Enabled: false, Frequency: "weekly"}
@@ -88,6 +89,7 @@ func TestLoadNormalizesInvalidValues(t *testing.T) {
   "defaultAction": "explode",
   "timeSource": "gps",
   "viewMode": "table",
+  "proxy": {"mode": "bogus", "url": "  "},
   "steam": {"pollMinutes": -1, "pollAction": "chaos"}
 }`)
 	if err := os.WriteFile(path, invalid, 0o600); err != nil {
@@ -99,6 +101,9 @@ func TestLoadNormalizesInvalidValues(t *testing.T) {
 		t.Fatalf("Load: %v", err)
 	}
 	defaults := Default()
+	if loaded.Proxy.Mode != defaults.Proxy.Mode {
+		t.Errorf("proxy mode = %q, want %q", loaded.Proxy.Mode, defaults.Proxy.Mode)
+	}
 	if loaded.Language != defaults.Language ||
 		loaded.Theme != defaults.Theme ||
 		loaded.DefaultAction != defaults.DefaultAction ||
@@ -149,4 +154,24 @@ func TestLoadRejectsEmptyPath(t *testing.T) {
 
 func ptrTo[T any](v T) *T {
 	return &v
+}
+
+func TestProxySettingsRoundTripAndDefaults(t *testing.T) {
+	if got := Default().Proxy; got.Mode != "system" || got.URL != "" {
+		t.Errorf("default proxy = %+v, want system without URL", got)
+	}
+
+	path := filepath.Join(t.TempDir(), "settings.json")
+	original := Default()
+	original.Proxy = ProxySettings{Mode: "manual", URL: "socks5://127.0.0.1:1080"}
+	if err := Save(path, &original); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	loaded, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if loaded.Proxy != original.Proxy {
+		t.Errorf("proxy round trip = %+v, want %+v", loaded.Proxy, original.Proxy)
+	}
 }

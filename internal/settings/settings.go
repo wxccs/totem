@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/spf13/viper"
 )
@@ -25,6 +26,7 @@ type Settings struct {
 	TimeSource     string        `json:"timeSource" mapstructure:"timeSource"`
 	ViewMode       string        `json:"viewMode" mapstructure:"viewMode"`
 	CollapsedTypes []string      `json:"collapsedTypes" mapstructure:"collapsedTypes"`
+	Proxy          ProxySettings `json:"proxy" mapstructure:"proxy"`
 	Window         Window        `json:"window" mapstructure:"window"`
 	Steam          SteamSettings `json:"steam" mapstructure:"steam"`
 	UpdateCheck    UpdateCheck   `json:"updateCheck" mapstructure:"updateCheck"`
@@ -37,6 +39,15 @@ type Window struct {
 	W         int  `json:"w" mapstructure:"w"`
 	H         int  `json:"h" mapstructure:"h"`
 	Maximized bool `json:"maximized" mapstructure:"maximized"`
+}
+
+// ProxySettings configures how upstream HTTP requests choose a proxy.
+type ProxySettings struct {
+	// Mode is "system", "none" or "manual".
+	Mode string `json:"mode" mapstructure:"mode"`
+	// URL is the proxy address used in manual mode, such as
+	// "http://127.0.0.1:8080" or "socks5://127.0.0.1:1080".
+	URL string `json:"url" mapstructure:"url"`
 }
 
 // SteamSettings configures trade-confirmation polling.
@@ -64,6 +75,7 @@ func Default() Settings {
 		TimeSource:     "system",
 		ViewMode:       "flat",
 		CollapsedTypes: []string{},
+		Proxy:          ProxySettings{Mode: "system"},
 		Window:         Window{},
 		Steam:          SteamSettings{PollMinutes: 5, PollAction: "notify"},
 		UpdateCheck:    UpdateCheck{Enabled: true, Frequency: "daily"},
@@ -159,6 +171,14 @@ func normalize(s *Settings) {
 	}
 	if s.CollapsedTypes == nil {
 		s.CollapsedTypes = []string{}
+	}
+	if !oneOf(s.Proxy.Mode, "system", "none", "manual") {
+		s.Proxy.Mode = "system"
+	}
+	if s.Proxy.Mode != "manual" {
+		s.Proxy.URL = ""
+	} else {
+		s.Proxy.URL = strings.TrimSpace(s.Proxy.URL)
 	}
 	if s.Steam.PollMinutes <= 0 {
 		s.Steam.PollMinutes = 5

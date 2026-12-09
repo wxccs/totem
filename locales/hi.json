@@ -162,5 +162,11 @@
   "steam.failed": "Steam अनुरोध विफल: {error}",
   "update.available": "totem {version} उपलब्ध है।",
   "settings.apply": "लागू करें",
-  "steam.error.rejected": "Steam ने अनुरोध अस्वीकार किया (जोखिम नियंत्रण)। कुछ मिनट रुकें, एक बार आधिकारिक ऐप से साइन इन करें, फिर पुनः प्रयास करें।"
+  "steam.error.rejected": "Steam ने अनुरोध अस्वीकार किया (जोखिम नियंत्रण)। कुछ मिनट रुकें, एक बार आधिकारिक ऐप से साइन इन करें, फिर पुनः प्रयास करें।",
+  "settings.proxy": "अपस्ट्रीम अनुरोधों के लिए प्रॉक्सी",
+  "settings.proxy.system": "सिस्टम प्रॉक्सी का उपयोग करें",
+  "settings.proxy.none": "प्रॉक्सी नहीं",
+  "settings.proxy.manual": "मैनुअल प्रॉक्सी",
+  "settings.proxy.url": "प्रॉक्सी URL (http:// या socks5://)",
+  "settings.proxy.invalid": "अमान्य प्रॉक्सी सेटिंग: {error}"
 }

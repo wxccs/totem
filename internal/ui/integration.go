@@ -270,7 +270,7 @@ func (a *App) checkUpdates(version string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 
-	result, err := updatecheck.Check(ctx, "", version)
+	result, err := updatecheck.CheckWithClient(ctx, a.upstreamClient(20*time.Second), "", version)
 	if err != nil || result == nil || !result.UpdateAvailable {
 		return
 	}

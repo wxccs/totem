@@ -162,5 +162,11 @@
   "steam.failed": "Falló la solicitud a Steam: {error}",
   "update.available": "totem {version} está disponible.",
   "settings.apply": "Aplicar",
-  "steam.error.rejected": "Steam rechazó la solicitud (control de riesgos). Espera unos minutos, inicia sesión una vez con la aplicación oficial y vuelve a intentarlo."
+  "steam.error.rejected": "Steam rechazó la solicitud (control de riesgos). Espera unos minutos, inicia sesión una vez con la aplicación oficial y vuelve a intentarlo.",
+  "settings.proxy": "Proxy para solicitudes externas",
+  "settings.proxy.system": "Usar proxy del sistema",
+  "settings.proxy.none": "Sin proxy",
+  "settings.proxy.manual": "Proxy manual",
+  "settings.proxy.url": "URL del proxy (http:// o socks5://)",
+  "settings.proxy.invalid": "Configuración de proxy no válida: {error}"
 }

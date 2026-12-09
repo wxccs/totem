@@ -162,5 +162,11 @@
   "steam.failed": "فشل طلب Steam: {error}",
   "update.available": "يتوفر totem {version}.",
   "settings.apply": "تطبيق",
-  "steam.error.rejected": "رفض Steam الطلب (التحكم في المخاطر). انتظر بضع دقائق، وسجّل الدخول مرة واحدة بالتطبيق الرسمي، ثم أعد المحاولة."
+  "steam.error.rejected": "رفض Steam الطلب (التحكم في المخاطر). انتظر بضع دقائق، وسجّل الدخول مرة واحدة بالتطبيق الرسمي، ثم أعد المحاولة.",
+  "settings.proxy": "الوكيل لطلبات الخدمات الخارجية",
+  "settings.proxy.system": "استخدام وكيل النظام",
+  "settings.proxy.none": "بدون وكيل",
+  "settings.proxy.manual": "وكيل يدوي",
+  "settings.proxy.url": "عنوان الوكيل (http:// أو socks5://)",
+  "settings.proxy.invalid": "إعداد الوكيل غير صالح: {error}"
 }

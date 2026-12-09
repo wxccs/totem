@@ -175,3 +175,44 @@ func TestSettingsCancelDiscardsDraft(t *testing.T) {
 		t.Errorf("settings.Language = %q after Cancel, want en", app.settings.Language)
 	}
 }
+
+func TestSettingsProxyControlsAndValidation(t *testing.T) {
+	i18n.SetLanguage("en")
+	t.Cleanup(func() { i18n.SetLanguage("en") })
+
+	app := testViewApp(t)
+	app.openSettings()
+
+	tester := myui.NewTester(app.view, 960, 720)
+	tester.Frame()
+	tester.Advance(600 * time.Millisecond)
+	tester.Frame()
+
+	if !tester.HasText("Proxy for upstream requests") {
+		t.Errorf("proxy setting missing; texts: %v", tester.Texts())
+	}
+
+	app.settingsDraft.Proxy = settings.ProxySettings{Mode: "manual", URL: "not a proxy"}
+	tester.Frame()
+	if err := tester.Click("Apply"); err != nil {
+		t.Fatalf("Click(Apply): %v", err)
+	}
+	if app.errorBanner == "" {
+		t.Error("invalid proxy URL was accepted without a banner")
+	}
+	if app.settings.Proxy.Mode != "system" {
+		t.Errorf("invalid proxy was applied: %+v", app.settings.Proxy)
+	}
+	if !app.settingsOpen {
+		t.Error("settings dialog closed despite the invalid proxy")
+	}
+
+	app.settingsDraft.Proxy = settings.ProxySettings{Mode: "manual", URL: "http://127.0.0.1:8080"}
+	tester.Frame()
+	if err := tester.Click("Apply"); err != nil {
+		t.Fatalf("Click(Apply): %v", err)
+	}
+	if app.settings.Proxy.URL != "http://127.0.0.1:8080" {
+		t.Errorf("valid proxy not applied: %+v", app.settings.Proxy)
+	}
+}

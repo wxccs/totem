@@ -52,7 +52,7 @@ func NewRootCmd(logger *slog.Logger) *cobra.Command {
 	root.AddCommand(newExportCmd(logger, opts))
 	root.AddCommand(newImportOtpAuthCmd(logger, opts))
 	root.AddCommand(newDiagnosticsCmd(logger, opts))
-	root.AddCommand(newUpdateCheckCmd(logger))
+	root.AddCommand(newUpdateCheckCmd(logger, opts))
 
 	log.Debug("root command assembled")
 	return root

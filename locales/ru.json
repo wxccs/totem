@@ -162,5 +162,11 @@
   "steam.failed": "Запрос к Steam не удался: {error}",
   "update.available": "Доступна версия totem {version}.",
   "settings.apply": "Применить",
-  "steam.error.rejected": "Steam отклонил запрос (контроль рисков). Подождите несколько минут, войдите один раз через официальное приложение и повторите попытку."
+  "steam.error.rejected": "Steam отклонил запрос (контроль рисков). Подождите несколько минут, войдите один раз через официальное приложение и повторите попытку.",
+  "settings.proxy": "Прокси для внешних запросов",
+  "settings.proxy.system": "Использовать системный прокси",
+  "settings.proxy.none": "Без прокси",
+  "settings.proxy.manual": "Прокси вручную",
+  "settings.proxy.url": "Адрес прокси (http:// или socks5://)",
+  "settings.proxy.invalid": "Неверная настройка прокси: {error}"
 }

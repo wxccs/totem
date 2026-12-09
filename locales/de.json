@@ -162,5 +162,11 @@
   "steam.failed": "Steam-Anfrage fehlgeschlagen: {error}",
   "update.available": "totem {version} ist verfügbar.",
   "settings.apply": "Übernehmen",
-  "steam.error.rejected": "Steam hat die Anfrage abgelehnt (Risikokontrolle). Warten Sie einige Minuten, melden Sie sich einmal mit der offiziellen App an und versuchen Sie es erneut."
+  "steam.error.rejected": "Steam hat die Anfrage abgelehnt (Risikokontrolle). Warten Sie einige Minuten, melden Sie sich einmal mit der offiziellen App an und versuchen Sie es erneut.",
+  "settings.proxy": "Proxy für ausgehende Anfragen",
+  "settings.proxy.system": "System-Proxy verwenden",
+  "settings.proxy.none": "Kein Proxy",
+  "settings.proxy.manual": "Manueller Proxy",
+  "settings.proxy.url": "Proxy-Adresse (http:// oder socks5://)",
+  "settings.proxy.invalid": "Ungültige Proxy-Einstellung: {error}"
 }

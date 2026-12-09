@@ -78,6 +78,21 @@ func (a *App) viewSettings(c *myui.Context) {
 				field.Select(c, &draft.TimeSource, field.SelectProps{Options: timeOptions})
 			})
 
+			proxyOptions := []field.SelectOption{
+				{Value: "system", Label: i18n.T("settings.proxy.system")},
+				{Value: "none", Label: i18n.T("settings.proxy.none")},
+				{Value: "manual", Label: i18n.T("settings.proxy.manual")},
+			}
+			a.settingsField(c, i18n.T("settings.proxy"), func() {
+				field.Select(c, &draft.Proxy.Mode, field.SelectProps{Options: proxyOptions})
+			})
+			if draft.Proxy.Mode == "manual" {
+				field.Input(c, &draft.Proxy.URL, field.InputProps{
+					Placeholder: i18n.T("settings.proxy.url"),
+					Invalid:     validateProxy(draft.Proxy) != nil,
+				})
+			}
+
 			a.switchField(c, i18n.T("settings.trayEnabled"), &draft.TrayEnabled)
 			a.switchField(c, i18n.T("settings.closeToTray"), &draft.CloseToTray)
 			a.switchField(c, i18n.T("settings.autostart"), &draft.Autostart)
@@ -102,6 +117,12 @@ func (a *App) viewSettings(c *myui.Context) {
 // applySettings stores the draft settings and applies them to the running app
 // without closing the dialog.
 func (a *App) applySettings() {
+	if err := validateProxy(a.settingsDraft.Proxy); err != nil {
+		a.errorBanner = i18n.Format("settings.proxy.invalid", map[string]string{
+			"error": err.Error(),
+		})
+		return
+	}
 	a.settings = a.settingsDraft
 	applyLanguage(a.settings.Language)
 	if a.model != nil {
