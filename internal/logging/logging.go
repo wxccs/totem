@@ -50,7 +50,30 @@ func InitFile(w io.Writer, level slog.Level, path string) (*slog.Logger, error) 
 	if err != nil {
 		return nil, fmt.Errorf("logging: opening %s: %w", path, err)
 	}
-	return Init(io.MultiWriter(w, file), level), nil
+	return Init(tolerantWriter{w, file}, level), nil
+}
+
+// tolerantWriter writes to every target even when one of them fails. The
+// Windows GUI subsystem build has no console, so stderr writes fail; the
+// log file must still receive the record.
+type tolerantWriter []io.Writer
+
+func (w tolerantWriter) Write(p []byte) (int, error) {
+	var firstErr error
+	written := false
+	for _, target := range w {
+		n, err := target.Write(p)
+		if err == nil && n > 0 {
+			written = true
+		}
+		if err != nil && firstErr == nil {
+			firstErr = err
+		}
+	}
+	if written {
+		return len(p), nil
+	}
+	return 0, firstErr
 }
 
 // rotateLogFile renames an overgrown log to path+".old".

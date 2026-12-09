@@ -331,10 +331,11 @@ the allow-list as the final gate.
   directory; `TOTEM_LOG` overrides the location. The first lines record
   the version, executable path, current working directory and the
   resolved settings/vault paths, which makes GUI launch failures
-  diagnosable. Fatal startup errors and panics additionally write
-  `totem-fatal.log` and, on the Windows GUI build, appear in a message
-  box. Logs contain paths, versions, platform and errors only, never vault
-  secrets.
+  diagnosable. The console writer is best-effort: a missing or invalid
+  stderr on the Windows GUI build never suppresses the log file. Fatal
+  startup errors and panics additionally write `totem-fatal.log` and, on
+  the Windows GUI build, appear in a message box. Logs contain paths,
+  versions, platform and errors only, never vault secrets.
 - **2026-12-09 — macOS release runner and v1.0.0 re-release.** The
   `macos-13` hosted runner no longer assigned jobs (a macOS build stayed
   queued for hours), so `.github/workflows/release.yml` uses

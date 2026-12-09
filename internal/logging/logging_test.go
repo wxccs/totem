@@ -3,6 +3,7 @@ package logging
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"os"
@@ -69,6 +70,30 @@ func TestInitFileWritesToBothTargets(t *testing.T) {
 	}
 	if !strings.Contains(string(data), "file marker") {
 		t.Errorf("log file %q lacks the message", data)
+	}
+}
+
+type failingWriter struct{}
+
+func (failingWriter) Write([]byte) (int, error) {
+	return 0, errors.New("console unavailable")
+}
+
+func TestInitFileSurvivesFailingWriter(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "totem.log")
+
+	logger, err := InitFile(failingWriter{}, slog.LevelInfo, path)
+	if err != nil {
+		t.Fatalf("InitFile: %v", err)
+	}
+	logger.Info("survives")
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("reading log file: %v", err)
+	}
+	if !strings.Contains(string(data), "survives") {
+		t.Errorf("a failing console writer suppressed the log file: %q", data)
 	}
 }
 
