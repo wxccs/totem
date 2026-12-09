@@ -42,7 +42,7 @@ func NewRootCmd(logger *slog.Logger) *cobra.Command {
 	root.PersistentFlags().BoolVar(&opts.minimize, "minimize", false, "start minimized")
 	root.Flags().BoolVarP(&showVersion, "version", "v", false, "print version information and exit")
 
-	root.AddCommand(newImportCmd(logger))
+	root.AddCommand(newImportCmd(logger, opts))
 
 	log.Debug("root command assembled")
 	return root

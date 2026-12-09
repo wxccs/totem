@@ -71,6 +71,25 @@ the allow-list as the final gate.
   actions/setup-go v7.1.0, golangci-lint-action v9.3.0, golangci-lint
   v2.15.0, go-licenses v2.0.1. These were the latest available releases
   when pinned and should be refreshed together.
+- **2026-12-09 — Vault keyring scope.** The vault format supports
+  `keySource=keyring` and raw 32-byte-key sealing, but the platform
+  keyring wiring (zalando/go-keyring) lands with the M4 platform
+  integration layer. The M2 CLI uses password protection.
+- **2026-12-09 — Steam extras field.** The master prompt's vault field
+  list omits the Steam server-time offset even though Steam
+  authenticators carry `serverTimeDiff`; it is stored as
+  `extras.steam.serverTimeDiffMs`.
+- **2026-12-09 — Per-authenticator skip behavior.** When an
+  independently encrypted authenticator has no supplied password, the
+  importer skips it with a warning instead of failing the whole import;
+  the M3 wizard will prompt per entry.
+- **2026-12-09 — Fixture passwords.** WinAuth fixture passwords are
+  clearly labeled synthetic throwaways that protect fake data only; they
+  exist so the importer tests can exercise password-protected files.
+- **2026-12-09 — WINAUTH3 salt layout.** Per the written spec, each
+  password-layer payload carries its own 8-byte salt prefix, while the
+  sequence salt covers the SHA-256 integrity hash. If a real WinAuth 3.x
+  export proves otherwise, revisit this in a follow-up.
 - **2026-12-09 — RFC 6238 vector count.** The master prompt asks for
   "8 timestamps × 3 algorithms", but RFC 6238 Appendix B defines six
   timestamps (59, 1111111109, 1111111111, 1234567890, 2000000000,

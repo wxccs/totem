@@ -45,17 +45,13 @@ func TestRootGlobalFlags(t *testing.T) {
 	}
 }
 
-func TestImportCommandIsPlaceholder(t *testing.T) {
+func TestImportCommandRequiresSource(t *testing.T) {
 	root := NewRootCmd(discardLogger())
 	root.SetOut(io.Discard)
 	root.SetErr(io.Discard)
-	root.SetArgs([]string{"import", "winauth.xml"})
+	root.SetArgs([]string{"import"})
 
-	err := root.Execute()
-	if err == nil {
-		t.Fatal("expected an error from the import placeholder")
-	}
-	if !strings.Contains(err.Error(), "not implemented") {
-		t.Errorf("unexpected error: %v", err)
+	if err := root.Execute(); err == nil {
+		t.Fatal("expected an argument error for a missing import source")
 	}
 }
