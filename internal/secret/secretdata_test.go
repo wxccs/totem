@@ -299,3 +299,14 @@ func TestFormatErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestBattleNetRestoreCode(t *testing.T) {
+	secret := []byte("12345678901234567890")
+	if got := RestoreCode("US-1234-5678-9012", secret); got != "U9DQ1KWKPC" {
+		t.Errorf("RestoreCode = %q, want U9DQ1KWKPC", got)
+	}
+	// Lowercase and hyphen variance must not change the code.
+	if got := RestoreCode("us123456789012", secret); got != "U9DQ1KWKPC" {
+		t.Errorf("RestoreCode without hyphens = %q", got)
+	}
+}

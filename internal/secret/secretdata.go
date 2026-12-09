@@ -3,6 +3,7 @@
 package secret
 
 import (
+	"crypto/sha1"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -378,4 +379,25 @@ func formatVariableExtensions(fields [][]byte) string {
 		builder.WriteString(hex.EncodeToString(fields[i]))
 	}
 	return builder.String()
+}
+
+// battleNetRestoreAlphabet is the 32-character Battle.net restore-code
+// alphabet: digits plus uppercase letters excluding I, L, O and S.
+const battleNetRestoreAlphabet = "0123456789ABCDEFGHJKMNPQRTUVWXYZ"
+
+// RestoreCode derives the Battle.net restore code:
+// the last 10 bytes of SHA1(uppercased hyphen-stripped serial || secret),
+// each masked with 0x1f and mapped into the 32-character alphabet.
+func RestoreCode(serial string, secretKey []byte) string {
+	normalized := strings.ToUpper(strings.ReplaceAll(serial, "-", ""))
+	hash := sha1.New()
+	hash.Write([]byte(normalized))
+	hash.Write(secretKey)
+	digest := hash.Sum(nil)
+
+	code := make([]byte, 0, 10)
+	for _, value := range digest[len(digest)-10:] {
+		code = append(code, battleNetRestoreAlphabet[value&0x1f])
+	}
+	return string(code)
 }
