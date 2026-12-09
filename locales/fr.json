@@ -161,5 +161,6 @@
   "steam.newConfirmations": "{count} nouvelle(s) confirmation(s) d'échange en attente.",
   "steam.failed": "Échec de la requête Steam : {error}",
   "update.available": "totem {version} est disponible.",
-  "settings.apply": "Appliquer"
+  "settings.apply": "Appliquer",
+  "steam.error.rejected": "Steam a refusé la requête (contrôle des risques). Attendez quelques minutes, connectez-vous une fois avec l'application officielle, puis réessayez."
 }

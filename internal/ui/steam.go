@@ -213,6 +213,8 @@ func steamErrorText(err error) string {
 		return i18n.T("steam.error.captcha")
 	case errors.Is(err, steam.ErrEmailAuthRequired):
 		return i18n.T("steam.error.email")
+	case errors.Is(err, steam.ErrSteamRejected):
+		return i18n.T("steam.error.rejected")
 	default:
 		return i18n.Errorf(err)
 	}

@@ -3,6 +3,7 @@
 package steam
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/rand"
@@ -45,6 +46,9 @@ var (
 	ErrCaptchaRequired    = errors.New("steam: captcha required")
 	ErrEmailAuthRequired  = errors.New("steam: email authentication required")
 	ErrNotLoggedIn        = errors.New("steam: not logged in")
+	// ErrSteamRejected reports an opaque rejection: an empty or null
+	// response body, as Steam sends under risk control.
+	ErrSteamRejected = errors.New("steam: request rejected by Steam (risk control or invalid session)")
 )
 
 // Action selects what the poller does with new confirmations.
@@ -229,8 +233,8 @@ func (c *Client) Login(ctx context.Context, username, password string, codeFn fu
 		EmailAuthNeeded   bool   `json:"emailauth_needed"`
 		OAuth             string `json:"oauth"`
 	}
-	if err := json.NewDecoder(response.Body).Decode(&payload); err != nil {
-		return nil, fmt.Errorf("steam: decoding login response: %w", err)
+	if err := decodeJSONBody(response, &payload); err != nil {
+		return nil, err
 	}
 
 	switch {
@@ -245,6 +249,9 @@ func (c *Client) Login(ctx context.Context, username, password string, codeFn fu
 		if strings.Contains(strings.ToLower(payload.Message), "password") ||
 			strings.Contains(strings.ToLower(payload.Message), "incorrect") {
 			return nil, ErrInvalidCredentials
+		}
+		if strings.TrimSpace(payload.Message) == "" {
+			return nil, ErrSteamRejected
 		}
 		return nil, fmt.Errorf("steam: login failed: %s", payload.Message)
 	}
@@ -613,6 +620,23 @@ func (c *Client) confirmationOperation(ctx context.Context, op string, confirmat
 	}
 	if !payload.Success {
 		return fmt.Errorf("steam: %s confirmation failed: %s", op, payload.Message)
+	}
+	return nil
+}
+
+// decodeJSONBody reads a JSON body, mapping empty and null payloads to the
+// opaque rejection Steam uses for risk control.
+func decodeJSONBody(response *http.Response, target any) error {
+	body, err := io.ReadAll(io.LimitReader(response.Body, 1<<20))
+	if err != nil {
+		return fmt.Errorf("steam: reading response: %w", err)
+	}
+	trimmed := bytes.TrimSpace(body)
+	if len(trimmed) == 0 || string(trimmed) == "null" {
+		return ErrSteamRejected
+	}
+	if err := json.Unmarshal(trimmed, target); err != nil {
+		return fmt.Errorf("steam: decoding response: %w", err)
 	}
 	return nil
 }

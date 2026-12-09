@@ -161,5 +161,6 @@
   "steam.newConfirmations": "有 {count} 条新的交易确认待处理。",
   "steam.failed": "Steam 请求失败：{error}",
   "update.available": "totem {version} 已发布。",
-  "settings.apply": "应用"
+  "settings.apply": "应用",
+  "steam.error.rejected": "Steam 拒绝了请求（风控）。请等待几分钟，先用官方应用登录一次后重试。"
 }

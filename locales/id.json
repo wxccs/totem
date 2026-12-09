@@ -161,5 +161,6 @@
   "steam.newConfirmations": "{count} konfirmasi perdagangan baru menunggu.",
   "steam.failed": "Permintaan Steam gagal: {error}",
   "update.available": "totem {version} tersedia.",
-  "settings.apply": "Terapkan"
+  "settings.apply": "Terapkan",
+  "steam.error.rejected": "Steam menolak permintaan (kontrol risiko). Tunggu beberapa menit, masuk sekali dengan aplikasi resmi, lalu coba lagi."
 }

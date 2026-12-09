@@ -161,5 +161,6 @@
   "steam.newConfirmations": "Ожидают {count} новых подтверждений обмена.",
   "steam.failed": "Запрос к Steam не удался: {error}",
   "update.available": "Доступна версия totem {version}.",
-  "settings.apply": "Применить"
+  "settings.apply": "Применить",
+  "steam.error.rejected": "Steam отклонил запрос (контроль рисков). Подождите несколько минут, войдите один раз через официальное приложение и повторите попытку."
 }

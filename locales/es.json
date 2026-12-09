@@ -161,5 +161,6 @@
   "steam.newConfirmations": "Hay {count} confirmaciones de intercambio nuevas.",
   "steam.failed": "Falló la solicitud a Steam: {error}",
   "update.available": "totem {version} está disponible.",
-  "settings.apply": "Aplicar"
+  "settings.apply": "Aplicar",
+  "steam.error.rejected": "Steam rechazó la solicitud (control de riesgos). Espera unos minutos, inicia sesión una vez con la aplicación oficial y vuelve a intentarlo."
 }

@@ -161,5 +161,6 @@
   "steam.newConfirmations": "{count}টি নতুন ট্রেড নিশ্চিতকরণ অপেক্ষমাণ।",
   "steam.failed": "Steam অনুরোধ ব্যর্থ: {error}",
   "update.available": "totem {version} উপলব্ধ।",
-  "settings.apply": "প্রয়োগ করুন"
+  "settings.apply": "প্রয়োগ করুন",
+  "steam.error.rejected": "Steam অনুরোধ প্রত্যাখ্যান করেছে (ঝুঁকি নিয়ন্ত্রণ)। কয়েক মিনিট অপেক্ষা করুন, একবার অফিসিয়াল অ্যাপে সাইন ইন করুন, তারপর আবার চেষ্টা করুন।"
 }

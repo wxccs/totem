@@ -161,5 +161,6 @@
   "steam.newConfirmations": "{count} नई ट्रेड पुष्टियाँ प्रतीक्षा में हैं।",
   "steam.failed": "Steam अनुरोध विफल: {error}",
   "update.available": "totem {version} उपलब्ध है।",
-  "settings.apply": "लागू करें"
+  "settings.apply": "लागू करें",
+  "steam.error.rejected": "Steam ने अनुरोध अस्वीकार किया (जोखिम नियंत्रण)। कुछ मिनट रुकें, एक बार आधिकारिक ऐप से साइन इन करें, फिर पुनः प्रयास करें।"
 }

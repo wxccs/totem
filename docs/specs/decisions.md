@@ -71,6 +71,27 @@ the allow-list as the final gate.
   actions/setup-go v7.1.0, golangci-lint-action v9.3.0, golangci-lint
   v2.15.0, go-licenses v2.0.1. These were the latest available releases
   when pinned and should be refreshed together.
+- **2026-12-09 — Steam enrollment scope change (user decision).** The
+  master prompt lists Steam AddAuthenticator/FinalizeAddAuthenticator as
+  out of scope; the user explicitly requested registration support, so
+  the Steam client now implements Logon/Logoff, phone check,
+  AddAuthenticator, the finalize state machine (SMS activation code,
+  per-attempt +30s time drift, up to 30 attempts, status 89 as a hard
+  rejection) and SendEmail. These paths are verified against an
+  in-process stub server only. A live enrollment must never run with
+  existing credentials without separate explicit approval, because it
+  replaces the account's current authenticator.
+- **2026-12-09 — Steam live API test results.** Against real Steam
+  through the local proxy, QueryTime and getrsakey succeed. dologin
+  first returned `requires_twofactor=true` for codes in the -30s/0/+30s
+  windows, then empty/null bodies (risk control). Code generation was
+  cross-checked against an independent Python implementation and
+  matches exactly, so the likely cause is a stale shared_secret in the
+  supplied credentials (the account was re-enrolled) or Steam's
+  automated-login risk control. The client maps opaque null/empty
+  responses to `ErrSteamRejected` with a guiding UI message. No further
+  login attempts were made to avoid lockout, and no enrollment was run
+  against the real account.
 - **2026-12-09 — Steam protocol implementation.** The Steam client is
   implemented from the written spec with configurable base URLs so the
   full login, session, time-sync, confirmation list, accept/deny and

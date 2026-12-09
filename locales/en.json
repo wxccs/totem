@@ -161,5 +161,6 @@
   "steam.newConfirmations": "{count} new trade confirmation(s) waiting.",
   "steam.failed": "Steam request failed: {error}",
   "update.available": "totem {version} is available.",
-  "settings.apply": "Apply"
+  "settings.apply": "Apply",
+  "steam.error.rejected": "Steam rejected the request (risk control). Wait a few minutes, sign in once with the official app, then retry."
 }

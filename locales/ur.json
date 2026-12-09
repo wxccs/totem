@@ -161,5 +161,6 @@
   "steam.newConfirmations": "{count} نئی تجارتی تصدیقات زیر التواء ہیں۔",
   "steam.failed": "Steam درخواست ناکام: {error}",
   "update.available": "totem {version} دستیاب ہے۔",
-  "settings.apply": "لاگو کریں"
+  "settings.apply": "لاگو کریں",
+  "steam.error.rejected": "Steam نے درخواست مسترد کر دی (رسک کنٹرول)۔ چند منٹ انتظار کریں، ایک بار سرکاری ایپ سے سائن ان کریں، پھر دوبارہ کوشش کریں۔"
 }

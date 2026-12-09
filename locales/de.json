@@ -161,5 +161,6 @@
   "steam.newConfirmations": "{count} neue Handelsbestätigung(en) warten.",
   "steam.failed": "Steam-Anfrage fehlgeschlagen: {error}",
   "update.available": "totem {version} ist verfügbar.",
-  "settings.apply": "Übernehmen"
+  "settings.apply": "Übernehmen",
+  "steam.error.rejected": "Steam hat die Anfrage abgelehnt (Risikokontrolle). Warten Sie einige Minuten, melden Sie sich einmal mit der offiziellen App an und versuchen Sie es erneut."
 }
