@@ -69,3 +69,9 @@ the allow-list as the final gate.
 - **2026-12-09 — Toolchain pinning.** Go version comes from `go.mod`
   (`go-version-file`); golangci-lint is pinned to v2.15.0 in CI to match
   the local toolchain.
+- **2026-12-09 — Repository object format.** The GitHub repository
+  `wxccs/totem` uses the SHA-256 object format, so the local repository
+  was re-initialized with `git init --object-format=sha256`. CI must use
+  current action releases (checkout v7, setup-go v7,
+  golangci-lint-action v9); `actions/checkout@v4` cannot fetch SHA-256
+  commits and fails with "couldn't find remote ref".
