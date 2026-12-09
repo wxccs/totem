@@ -3,8 +3,10 @@
 package logging
 
 import (
+	"fmt"
 	"io"
 	"log/slog"
+	"os"
 )
 
 // LevelTrace is a custom level more verbose than slog.LevelDebug. At this
@@ -32,6 +34,42 @@ func Init(w io.Writer, level slog.Level) *slog.Logger {
 	const fn = "internal.logging.Init"
 	WithFn(logger, fn).Debug("logger initialized", "level", level.String())
 	return logger
+}
+
+// maxLogFileSize caps the persistent log before it rotates to ".old".
+const maxLogFileSize = 1 << 20
+
+// InitFile creates a logger writing to w and to path, rotating the file to
+// path+".old" when it grows past maxLogFileSize. The file is opened with
+// 0600 permissions.
+func InitFile(w io.Writer, level slog.Level, path string) (*slog.Logger, error) {
+	if err := rotateLogFile(path); err != nil {
+		return nil, err
+	}
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	if err != nil {
+		return nil, fmt.Errorf("logging: opening %s: %w", path, err)
+	}
+	return Init(io.MultiWriter(w, file), level), nil
+}
+
+// rotateLogFile renames an overgrown log to path+".old".
+func rotateLogFile(path string) error {
+	info, err := os.Stat(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return fmt.Errorf("logging: stating %s: %w", path, err)
+	}
+	if info.Size() < maxLogFileSize {
+		return nil
+	}
+	_ = os.Remove(path + ".old")
+	if err := os.Rename(path, path+".old"); err != nil {
+		return fmt.Errorf("logging: rotating %s: %w", path, err)
+	}
+	return nil
 }
 
 // WithFn returns a logger annotated with the locator field fn. The fn value

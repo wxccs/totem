@@ -2,12 +2,15 @@ package main
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
 
+	"github.com/wxccs/totem/internal/logging"
+	"github.com/wxccs/totem/internal/platform/apppath"
 	"github.com/wxccs/totem/internal/settings"
 )
 
@@ -28,21 +31,41 @@ func fatalReport(err error, stack []byte) string {
 	return report.String()
 }
 
-// fatalReportCandidates lists where a fatal report may be written, in
-// preference order.
-func fatalReportCandidates() []string {
-	candidates := make([]string, 0, 4)
+// startupLogger opens the first writable persistent log, falling back to
+// stderr-only logging when no location can be written.
+func startupLogger() *slog.Logger {
+	for _, path := range logPathCandidates("totem.log") {
+		if logger, err := logging.InitFile(os.Stderr, slog.LevelInfo, path); err == nil {
+			return logger
+		}
+	}
+	return logging.Init(os.Stderr, slog.LevelInfo)
+}
+
+// logPathCandidates lists persistent log locations in preference order.
+func logPathCandidates(name string) []string {
+	candidates := make([]string, 0, 5)
 	if override := os.Getenv("TOTEM_LOG"); override != "" {
 		candidates = append(candidates, override)
 	}
 	if settingsPath, _, err := settings.ResolvePaths(""); err == nil {
-		candidates = append(candidates, filepath.Join(filepath.Dir(settingsPath), "totem-fatal.log"))
+		candidates = append(candidates, filepath.Join(filepath.Dir(settingsPath), name))
 	}
 	if executable, err := os.Executable(); err == nil {
-		candidates = append(candidates, filepath.Join(filepath.Dir(executable), "totem-fatal.log"))
+		executable = apppath.OriginalExecutable(executable)
+		candidates = append(candidates, filepath.Join(filepath.Dir(executable), name))
 	}
-	candidates = append(candidates, filepath.Join(os.TempDir(), "totem-fatal.log"))
+	if dir, err := settings.DefaultDir(); err == nil {
+		candidates = append(candidates, filepath.Join(dir, name))
+	}
+	candidates = append(candidates, filepath.Join(os.TempDir(), name))
 	return candidates
+}
+
+// fatalReportCandidates lists where a fatal report may be written, in
+// preference order.
+func fatalReportCandidates() []string {
+	return logPathCandidates("totem-fatal.log")
 }
 
 // writeFatalReport writes the report to the first writable candidate and

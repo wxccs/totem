@@ -323,13 +323,18 @@ the allow-list as the final gate.
   untrusted directory can supply settings (for example a manual proxy) and
   an attacker-known vault; users should only rely on local files they
   control.
-- **2026-12-09 — Startup failure reporting.** Fatal startup errors and
-  panics are written to `totem-fatal.log` in the resolved config
-  directory, falling back to the executable directory and the system
-  temporary directory, and `TOTEM_LOG` overrides the location. On Windows
-  the GUI-subsystem build has no console, so the same error is also shown
-  in a message box. Reports contain versions, platform and the error/stack
-  only, never vault secrets.
+- **2026-12-09 — Startup and runtime file logging.** The GUI build has no
+  visible console on Windows and Finder launches discard stderr, so the
+  logger now also writes `totem.log` (append, rotated to `.old` at 1 MiB)
+  in the resolved config directory, falling back to the executable
+  directory, the OS user-config directory and the system temporary
+  directory; `TOTEM_LOG` overrides the location. The first lines record
+  the version, executable path, current working directory and the
+  resolved settings/vault paths, which makes GUI launch failures
+  diagnosable. Fatal startup errors and panics additionally write
+  `totem-fatal.log` and, on the Windows GUI build, appear in a message
+  box. Logs contain paths, versions, platform and errors only, never vault
+  secrets.
 - **2026-12-09 — macOS release runner and v1.0.0 re-release.** The
   `macos-13` hosted runner no longer assigned jobs (a macOS build stayed
   queued for hours), so `.github/workflows/release.yml` uses

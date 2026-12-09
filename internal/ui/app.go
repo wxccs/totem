@@ -241,7 +241,7 @@ func Run(cfg Config) error {
 		go app.clock(window)
 	})
 
-	log.Info("starting totem UI", "vault", vaultPath)
+	log.Info("starting totem UI", "settings", settingsPath, "vault", vaultPath)
 	err = mygo.App.Run()
 	if instance != nil {
 		_ = instance.Close()

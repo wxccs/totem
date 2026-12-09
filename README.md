@@ -69,6 +69,13 @@ and creates it when missing. An explicit `--config` path always wins and keeps
 App Translocation temporary location, so portable files next to the original
 `Totem.app` are still found.
 
+Runtime logs are written to `totem.log` in the resolved config directory
+(rotated at 1 MiB), falling back to the executable directory, the OS
+user-config directory and the system temporary directory. Set `TOTEM_LOG`
+to a file path to choose the location explicitly. The log records the
+executable path, working directory and resolved settings/vault paths, which
+helps diagnose launches from Finder or Explorer.
+
 ## Releases
 
 Pushing a `vX.Y.Z` tag publishes a GitHub release built by

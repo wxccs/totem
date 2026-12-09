@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"log/slog"
 	"os"
 	"runtime/debug"
 
@@ -10,9 +9,16 @@ import (
 )
 
 func main() {
-	logger := logging.Init(os.Stderr, slog.LevelInfo)
+	logger := startupLogger()
 	const fn = "cmd.totem.main"
 	log := logging.WithFn(logger, fn)
+
+	executable, _ := os.Executable()
+	cwd, _ := os.Getwd()
+	log.Info("starting totem",
+		"version", buildVersion, "commit", buildCommit,
+		"executable", executable, "cwd", cwd,
+	)
 
 	defer func() {
 		if recovered := recover(); recovered != nil {
