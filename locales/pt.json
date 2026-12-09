@@ -190,5 +190,8 @@
   "data.import.title": "Importar backup",
   "data.import.password": "Senha do backup",
   "data.import.hint": "Substitui o cofre e as configurações atuais. Uma cópia dos arquivos atuais é mantida com o sufixo .pre-import; depois, desbloqueie com a senha do cofre do backup.",
-  "data.import.done": "Backup importado. Desbloqueie com a senha do cofre do backup."
+  "data.import.done": "Backup importado. Desbloqueie com a senha do cofre do backup.",
+  "wizard.details.iconCustom": "Imagem personalizada…",
+  "icon.choose": "Escolher imagem…",
+  "icon.error": "A imagem não pôde ser lida ou tem mais de 512 KB."
 }

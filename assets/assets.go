@@ -1,11 +1,11 @@
-// Package assets embeds the application's image resources.
+// Package assets embeds the application's image and font resources.
 package assets
 
 import "embed"
 
-// FS holds the embedded icons and images.
+// FS holds the embedded icons, preset logos and bundled fonts.
 //
-//go:embed icons/*.png
+//go:embed icons/*.png icons/presets/*.png fonts/*.ttf fonts/*.otf
 var FS embed.FS
 
 // TrayIcon returns the tray icon PNG bytes.
@@ -15,4 +15,31 @@ func TrayIcon() []byte {
 		return nil
 	}
 	return data
+}
+
+// Font returns the bytes of a bundled font file, such as
+// "JetBrainsMono-Regular.ttf" or "SourceHanSansSC-Regular.otf".
+func Font(name string) []byte {
+	data, err := FS.ReadFile("fonts/" + name)
+	if err != nil {
+		return nil
+	}
+	return data
+}
+
+// PresetIcon returns the PNG bytes of a preset brand logo.
+func PresetIcon(name string) ([]byte, bool) {
+	data, err := FS.ReadFile("icons/presets/" + name + ".png")
+	if err != nil {
+		return nil, false
+	}
+	return data, true
+}
+
+// PresetNames lists the preset brand logo names.
+func PresetNames() []string {
+	return []string{
+		"google", "microsoft", "guildwars", "okta",
+		"steam", "battlenet", "trion", "dropbox", "github",
+	}
 }

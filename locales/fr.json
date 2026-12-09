@@ -190,5 +190,8 @@
   "data.import.title": "Importer une sauvegarde",
   "data.import.password": "Mot de passe de la sauvegarde",
   "data.import.hint": "Remplace le coffre et les réglages actuels. Une copie des fichiers actuels est conservée avec le suffixe .pre-import ; déverrouillez ensuite avec le mot de passe du coffre de la sauvegarde.",
-  "data.import.done": "Sauvegarde importée. Déverrouillez avec le mot de passe du coffre de la sauvegarde."
+  "data.import.done": "Sauvegarde importée. Déverrouillez avec le mot de passe du coffre de la sauvegarde.",
+  "wizard.details.iconCustom": "Image personnalisée…",
+  "icon.choose": "Choisir une image…",
+  "icon.error": "L'image n'a pas pu être lue ou dépasse 512 Ko."
 }

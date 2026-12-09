@@ -198,7 +198,7 @@ func (a *App) viewSecretDialog(c *myui.Context) {
 			feedback.Alert(c, i18n.T("secret.warning"), feedback.AlertProps{Type: feedback.Warning})
 
 			encoded := otp.EncodeBase32(auth.Secret)
-			code.Snippet(c, groupSpaced(encoded), code.SnippetProps{Variant: code.Outlined})
+			code.Snippet(c, groupSpaced(encoded), code.SnippetProps{Variant: code.Outlined}).Font(codeFontFamily)
 
 			if uri, err := otpauth.Generate(&otpauth.Params{
 				Type:      auth.Type,
@@ -332,27 +332,72 @@ func (a *App) viewIconDialog(c *myui.Context) {
 		{Value: "default", Label: i18n.T("wizard.details.iconDefault")},
 		{Value: "google", Label: "Google"},
 		{Value: "microsoft", Label: "Microsoft"},
+		{Value: "guildwars", Label: "Guild Wars 2"},
+		{Value: "okta", Label: "Okta Verify"},
 		{Value: "steam", Label: "Steam"},
 		{Value: "battlenet", Label: "Battle.net"},
 		{Value: "trion", Label: "Trion"},
-		{Value: "okta", Label: "Okta Verify"},
+		{Value: "dropbox", Label: "Dropbox"},
+		{Value: "github", Label: "GitHub"},
+		{Value: "custom", Label: i18n.T("wizard.details.iconCustom")},
 	}
 
 	ok := feedback.Modal(c, &a.iconOpen, feedback.ModalProps{
-		Title: i18n.T("row.changeIcon"), Width: 360,
+		Title: i18n.T("row.changeIcon"), Width: 380,
 		OkText: i18n.T("common.ok"), CancelText: i18n.T("common.cancel"),
 	}, func() {
-		field.Select(c, &a.iconValue, field.SelectProps{Options: iconOptions})
+		myui.Column(c).Gap(10).Children(func() {
+			field.Select(c, &a.iconValue, field.SelectProps{Options: iconOptions})
+			if a.iconValue == "custom" {
+				myui.Row(c).Gap(8).AlignItems(myui.Center).Children(func() {
+					if source := embeddedImage(a.iconCustom); source != nil {
+						display.Avatar(c, "", display.AvatarProps{
+							Size: 40, Shape: display.AvatarCircle, Image: source,
+						})
+					}
+					if action.Button(c, i18n.T("icon.choose"), action.ButtonProps{}).Clicked() {
+						a.chooseOpenFile("image", []string{"png", "jpg", "jpeg"}, func(path string) {
+							value, err := readIconBase64(path)
+							if err != nil {
+								a.iconError = i18n.T("icon.error")
+								return
+							}
+							a.iconCustom = value
+							a.iconError = ""
+						})
+					}
+				})
+				if a.iconError != "" {
+					feedback.Alert(c, a.iconError, feedback.AlertProps{Type: feedback.Error})
+				}
+			} else {
+				source := presetImage(a.iconValue)
+				if source != nil {
+					display.Avatar(c, "", display.AvatarProps{
+						Size: 40, Shape: display.AvatarCircle, Image: source,
+					})
+				}
+			}
+		})
 	})
 	if ok {
-		if a.iconValue == "" {
-			a.iconValue = "default"
+		switch a.iconValue {
+		case "custom":
+			if a.iconCustom == "" {
+				a.iconError = i18n.T("icon.error")
+				return
+			}
+			auth.Icon = vault.Icon{Kind: "embedded", Value: a.iconCustom}
+		default:
+			if a.iconValue == "" {
+				a.iconValue = "default"
+			}
+			auth.Icon = vault.Icon{Kind: "preset", Value: a.iconValue}
 		}
-		auth.Icon = vault.Icon{Kind: "preset", Value: a.iconValue}
 		auth.UpdatedAt = a.now
 		a.saveVault()
+		a.iconAuth = nil
 	}
-	a.iconAuth = nil
 }
 
 // viewDeleteDialog renders the delete confirmation.

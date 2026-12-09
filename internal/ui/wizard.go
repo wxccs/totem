@@ -66,6 +66,8 @@ type wizardState struct {
 	counter   float64
 
 	icon        string
+	customIcon  string
+	iconError   string
 	verifyMatch bool
 	errorMsg    string
 }
@@ -231,7 +233,7 @@ func (a *App) viewWizardVerify(c *myui.Context, w *wizardState) {
 
 	display.Text(c, i18n.Format("wizard.verify.prompt", map[string]string{
 		"code": formatCode(code),
-	}), display.TextProps{FontSize: 28, Code: true, Strong: true})
+	}), display.TextProps{FontSize: 28, Code: true, Strong: true}).Font(codeFontFamily)
 
 	choice.Checkbox(c, &w.verifyMatch, i18n.T("wizard.verify.match"), choice.CheckboxProps{})
 }
@@ -245,12 +247,39 @@ func (a *App) viewWizardDetails(c *myui.Context, w *wizardState) {
 		{Value: "default", Label: i18n.T("wizard.details.iconDefault")},
 		{Value: "google", Label: "Google"},
 		{Value: "microsoft", Label: "Microsoft"},
+		{Value: "guildwars", Label: "Guild Wars 2"},
+		{Value: "okta", Label: "Okta Verify"},
 		{Value: "steam", Label: "Steam"},
 		{Value: "battlenet", Label: "Battle.net"},
 		{Value: "trion", Label: "Trion"},
-		{Value: "okta", Label: "Okta Verify"},
+		{Value: "dropbox", Label: "Dropbox"},
+		{Value: "github", Label: "GitHub"},
+		{Value: "custom", Label: i18n.T("wizard.details.iconCustom")},
 	}
 	field.Select(c, &w.icon, field.SelectProps{Options: iconOptions})
+	if w.icon == "custom" {
+		myui.Row(c).Gap(8).AlignItems(myui.Center).Children(func() {
+			if source := embeddedImage(w.customIcon); source != nil {
+				display.Avatar(c, "", display.AvatarProps{
+					Size: 40, Shape: display.AvatarCircle, Image: source,
+				})
+			}
+			if action.Button(c, i18n.T("icon.choose"), action.ButtonProps{}).Clicked() {
+				a.chooseOpenFile("image", []string{"png", "jpg", "jpeg"}, func(path string) {
+					value, err := readIconBase64(path)
+					if err != nil {
+						w.iconError = i18n.T("icon.error")
+						return
+					}
+					w.customIcon = value
+					w.iconError = ""
+				})
+			}
+		})
+		if w.iconError != "" {
+			feedback.Alert(c, w.iconError, feedback.AlertProps{Type: feedback.Error})
+		}
+	}
 }
 
 // wizardNext validates and advances the current step.
@@ -406,6 +435,14 @@ func (a *App) wizardFinish(c *myui.Context, w *wizardState) {
 	if icon == "" {
 		icon = "default"
 	}
+	iconKind := "preset"
+	if icon == "custom" {
+		if w.customIcon == "" {
+			w.errorMsg = i18n.T("icon.error")
+			return
+		}
+		iconKind = "embedded"
+	}
 
 	auth := &vault.Authenticator{
 		ID:        uuid.NewString(),
@@ -418,7 +455,12 @@ func (a *App) wizardFinish(c *myui.Context, w *wizardState) {
 		Period:    period,
 		Algorithm: string(algorithm),
 		Counter:   uint64(w.counter),
-		Icon:      vault.Icon{Kind: "preset", Value: icon},
+		Icon: vault.Icon{Kind: iconKind, Value: func() string {
+			if iconKind == "embedded" {
+				return w.customIcon
+			}
+			return icon
+		}()},
 		CreatedAt: a.now,
 		UpdatedAt: a.now,
 	}

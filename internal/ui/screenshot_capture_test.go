@@ -2,6 +2,8 @@ package ui
 
 import (
 	"image/png"
+	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
@@ -10,6 +12,7 @@ import (
 	myui "github.com/egoist/mygo/ui"
 
 	"github.com/wxccs/totem/internal/ui/listrow"
+	"github.com/wxccs/totem/internal/vault"
 )
 
 // TestCaptureUIScreenshots renders the main UI states to PNG files for
@@ -24,8 +27,15 @@ func TestCaptureUIScreenshots(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	registerUIFonts(slog.New(slog.NewTextHandler(io.Discard, nil)))
+
 	app := testViewApp(t)
 	app.vault.Authenticators[0].AutoRefresh = true
+	app.vault.Authenticators[0].Icon = vault.Icon{Kind: "preset", Value: "google"}
+	app.vault.Authenticators[1].Icon = vault.Icon{Kind: "preset", Value: "github"}
+	app.vault.Authenticators[2].Icon = vault.Icon{Kind: "preset", Value: "steam"}
+	app.vault.Authenticators[3].Icon = vault.Icon{Kind: "preset", Value: "battlenet"}
+	app.vault.Authenticators[4].Icon = vault.Icon{Kind: "preset", Value: "trion"}
 
 	capture := func(name string) {
 		tester := myui.NewTester(app.view, 960, 720)

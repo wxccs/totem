@@ -83,9 +83,11 @@ type App struct {
 	renameAuth  *vault.Authenticator
 	renameValue string
 
-	iconOpen  bool
-	iconAuth  *vault.Authenticator
-	iconValue string
+	iconOpen   bool
+	iconAuth   *vault.Authenticator
+	iconValue  string
+	iconCustom string
+	iconError  string
 
 	deleteOpen bool
 	deleteAuth *vault.Authenticator
@@ -186,13 +188,15 @@ func Run(cfg Config) error {
 		}
 	}
 
+	registerUIFonts(logger)
+
 	mygo.App.WhenReady(func() {
 		applyAppLocale(app.settings.Language)
 		window := mygo.NewWindow(mygo.WindowOptions{
 			Title:     "totem",
-			Width:     960,
-			Height:    720,
-			MinWidth:  720,
+			Width:     720,
+			Height:    640,
+			MinWidth:  360,
 			MinHeight: 480,
 			Content:   myui.View(app.view),
 		})
@@ -262,6 +266,7 @@ func applyThemeSource(value string) {
 // view builds one frame of the interface.
 func (a *App) view(c *myui.Context) {
 	theme.Apply(c)
+	applyUIFont(c)
 	a.now = time.Now()
 	if a.phase == phaseReady {
 		a.tick()

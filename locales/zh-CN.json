@@ -190,5 +190,8 @@
   "data.import.title": "导入备份",
   "data.import.password": "备份密码",
   "data.import.hint": "将替换当前保管库与设置。当前文件会保留 .pre-import 备份副本；随后需用备份中的保管库密码解锁。",
-  "data.import.done": "备份已导入。请用备份中的保管库密码解锁。"
+  "data.import.done": "备份已导入。请用备份中的保管库密码解锁。",
+  "wizard.details.iconCustom": "自定义图片…",
+  "icon.choose": "选择图片…",
+  "icon.error": "图片无法读取或超过 512 KB。"
 }

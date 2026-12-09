@@ -190,5 +190,8 @@
   "data.import.title": "Impor cadangan",
   "data.import.password": "Kata sandi cadangan",
   "data.import.hint": "Mengganti brankas dan pengaturan saat ini. Salinan file saat ini disimpan dengan akhiran .pre-import; lalu buka dengan kata sandi brankas dari cadangan.",
-  "data.import.done": "Cadangan diimpor. Buka dengan kata sandi brankas dari cadangan."
+  "data.import.done": "Cadangan diimpor. Buka dengan kata sandi brankas dari cadangan.",
+  "wizard.details.iconCustom": "Gambar khusus…",
+  "icon.choose": "Pilih gambar…",
+  "icon.error": "Gambar tidak dapat dibaca atau lebih besar dari 512 KB."
 }

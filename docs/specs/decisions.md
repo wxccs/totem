@@ -71,6 +71,24 @@ the allow-list as the final gate.
   actions/setup-go v7.1.0, golangci-lint-action v9.3.0, golangci-lint
   v2.15.0, go-licenses v2.0.1. These were the latest available releases
   when pinned and should be refreshed together.
+- **2026-12-09 — Window size and bundled fonts.** The main window now
+  opens at 720×640 (was 960×720) with a minimum of 360×480; the minimum
+  width is half the previous value as requested. JetBrains Mono (OFL-1.1)
+  draws digits and Latin text and Source Han Sans SC (思源黑体, OFL-1.1)
+  supplies Chinese glyphs through a font fallback list. Both fonts are
+  embedded assets under `assets/fonts/` with their OFL texts; OFL-1.1 is
+  accepted for bundled font assets at the user's request while the Go
+  dependency allow-list stays unchanged.
+- **2026-12-09 — Preset logos and custom icons.** The preset brand logos
+  under `assets/icons/presets/` are copied from WinAuth's
+  `WinAuth/Resources` at the user's explicit request (provenance and
+  mapping in `assets/icons/presets/NOTICE.md`); they are used only to
+  identify services and remain trademarks of their owners. The icon
+  picker offers those presets plus a custom image: the file (PNG or JPEG,
+  at most 512 KB) is validated, Base64-encoded and stored in the vault's
+  `icon{kind:"embedded"}` field, as the original prompt specified.
+  WinAuth skin names are normalized to the preset names so imported
+  authenticators show their brand logos.
 - **2026-12-09 — WinAuth password-layer variants.** A real WinAuth 3.6
   export showed that the `<data>` SHA-1 attribute is the SHA-1 of the raw
   ciphertext bytes, and the written spec's `SHA256(salt ‖ 明文hex)`

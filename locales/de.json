@@ -190,5 +190,8 @@
   "data.import.title": "Sicherung importieren",
   "data.import.password": "Sicherungspasswort",
   "data.import.hint": "Ersetzt den aktuellen Tresor und die Einstellungen. Eine Kopie der aktuellen Dateien bleibt mit dem Suffix .pre-import erhalten; entsperren Sie danach mit dem Tresorpasswort aus der Sicherung.",
-  "data.import.done": "Sicherung importiert. Mit dem Tresorpasswort aus der Sicherung entsperren."
+  "data.import.done": "Sicherung importiert. Mit dem Tresorpasswort aus der Sicherung entsperren.",
+  "wizard.details.iconCustom": "Eigenes Bild…",
+  "icon.choose": "Bild auswählen…",
+  "icon.error": "Das Bild konnte nicht gelesen werden oder ist größer als 512 KB."
 }

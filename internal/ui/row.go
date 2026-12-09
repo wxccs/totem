@@ -35,9 +35,11 @@ func (a *App) viewRowWithHandle(c *myui.Context, auth *vault.Authenticator, hand
 			handle()
 		}
 
-		display.Avatar(c, auth.Name, display.AvatarProps{
-			Size: 44, Shape: display.AvatarCircle,
-		})
+		avatarProps := display.AvatarProps{Size: 44, Shape: display.AvatarCircle}
+		if source := iconSource(auth); source != nil {
+			avatarProps.Image = source
+		}
+		display.Avatar(c, auth.Name, avatarProps)
 
 		myui.Column(c).Grow(1).Gap(4).Children(func() {
 			myui.Row(c).Gap(8).AlignItems(myui.Center).Children(func() {
@@ -59,13 +61,13 @@ func (a *App) viewRowWithHandle(c *myui.Context, auth *vault.Authenticator, hand
 				if code, err := a.codeFor(auth, a.now); err == nil {
 					display.Text(c, formatCode(code), display.TextProps{
 						FontSize: 24, Code: true, Strong: true,
-					})
+					}).Font(codeFontFamily)
 					return
 				}
 			}
 			display.Text(c, "- - - - - -", display.TextProps{
 				FontSize: 24, Code: true, Type: display.TextSecondary,
-			})
+			}).Font(codeFontFamily)
 		})
 
 		if auth.AutoRefresh && auth.Type != secret.TypeHOTP {

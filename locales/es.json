@@ -190,5 +190,8 @@
   "data.import.title": "Importar copia de seguridad",
   "data.import.password": "Contraseña de la copia",
   "data.import.hint": "Reemplaza la bóveda y los ajustes actuales. Se conserva una copia de los archivos actuales con el sufijo .pre-import; después, desbloquea con la contraseña de la bóveda de la copia.",
-  "data.import.done": "Copia importada. Desbloquea con la contraseña de la bóveda de la copia."
+  "data.import.done": "Copia importada. Desbloquea con la contraseña de la bóveda de la copia.",
+  "wizard.details.iconCustom": "Imagen personalizada…",
+  "icon.choose": "Elegir imagen…",
+  "icon.error": "No se pudo leer la imagen o supera los 512 KB."
 }

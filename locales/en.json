@@ -190,5 +190,8 @@
   "data.import.title": "Import backup",
   "data.import.password": "Backup password",
   "data.import.hint": "Replaces the current vault and settings. A copy of the current files is kept with a .pre-import suffix; then unlock with the vault password from the backup.",
-  "data.import.done": "Backup imported. Unlock with the vault password from the backup."
+  "data.import.done": "Backup imported. Unlock with the vault password from the backup.",
+  "wizard.details.iconCustom": "Custom image…",
+  "icon.choose": "Choose image…",
+  "icon.error": "The image could not be read or is larger than 512 KB."
 }
