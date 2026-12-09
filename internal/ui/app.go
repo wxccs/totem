@@ -51,6 +51,14 @@ type Config struct {
 	BuildEnv   string
 }
 
+// trayIcon is the subset of mygo.Tray the app drives, so tests can stand
+// in for the native icon.
+type trayIcon interface {
+	Destroy()
+	SetMenu(*mygo.Menu)
+	OnClick(func()) func()
+}
+
 // App holds the UI state that lives between frames.
 type App struct {
 	logger       *slog.Logger
@@ -98,7 +106,7 @@ type App struct {
 	infoAuth *vault.Authenticator
 
 	window  *mygo.Window
-	tray    *mygo.Tray
+	tray    trayIcon
 	hotkeys *platformhotkey.Manager
 
 	dataFlow     dataFlowState
@@ -450,6 +458,9 @@ func (a *App) enterReady() {
 	a.model = listrow.New(a.vault.Authenticators, mode, collapsed)
 	a.query = ""
 	a.applyHotkeys()
+	// The tray icon is created before the vault password is entered, so its
+	// menu must be rebuilt now that it can list the authenticators.
+	a.refreshTray()
 }
 
 // viewTopBar renders the title, search, view switch and settings action.

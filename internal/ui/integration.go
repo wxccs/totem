@@ -25,9 +25,6 @@ import (
 
 // refreshTray creates, updates or destroys the tray icon to match settings.
 func (a *App) refreshTray() {
-	if a.window == nil {
-		return
-	}
 	if !a.settings.TrayEnabled {
 		if a.tray != nil {
 			a.tray.Destroy()
@@ -36,6 +33,11 @@ func (a *App) refreshTray() {
 		return
 	}
 	if a.tray == nil {
+		// Creating the native icon needs the running MyGo app loop, which a
+		// window proves exists; updating an existing menu does not.
+		if a.window == nil {
+			return
+		}
 		tray, err := mygo.NewTray(mygo.TrayOptions{
 			ID:             "main",
 			Icon:           assets.TrayIcon(),

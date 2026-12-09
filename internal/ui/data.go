@@ -515,16 +515,6 @@ func (a *App) applyBackupArchive(archive *backup.Archive) error {
 	}
 
 	a.settings = *loaded
-	applyLanguage(a.settings.Language)
-	if !a.headless {
-		applyThemeSource(a.settings.Theme)
-		applyAppLocale(a.settings.Language)
-		a.refreshTray()
-		if a.window != nil {
-			a.window.SetAlwaysOnTop(a.settings.AlwaysOnTop)
-		}
-	}
-
 	a.vault = nil
 	a.vaultPassword = ""
 	a.model = nil
@@ -533,5 +523,16 @@ func (a *App) applyBackupArchive(archive *backup.Archive) error {
 	a.startupPassword = ""
 	a.startupConfirm = ""
 	a.startupError = ""
+
+	applyLanguage(a.settings.Language)
+	if !a.headless {
+		applyThemeSource(a.settings.Theme)
+		applyAppLocale(a.settings.Language)
+		// Rebuild after the lock reset so the tray shows the locked state.
+		a.refreshTray()
+		if a.window != nil {
+			a.window.SetAlwaysOnTop(a.settings.AlwaysOnTop)
+		}
+	}
 	return nil
 }

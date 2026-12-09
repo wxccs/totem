@@ -347,3 +347,11 @@ the allow-list as the final gate.
   job now deletes an existing release for the same tag before recreating
   it, so force-updating a released tag replaces the release and its
   assets while keeping the tag.
+- **2026-12-10 — Tray menu rebuilt when the vault unlocks.** The tray
+  icon is created before the vault password is entered, so its
+  authenticator submenu stayed "No authenticators" on both macOS and
+  Windows after unlocking until an unrelated save happened. `enterReady`
+  now rebuilds the menu once the vault is ready, `refreshTray` can
+  update an existing menu without a window, and importing a backup
+  archive resets the vault to the locked state before rebuilding, so
+  the menu does not keep the replaced vault.
