@@ -71,6 +71,27 @@ the allow-list as the final gate.
   actions/setup-go v7.1.0, golangci-lint-action v9.3.0, golangci-lint
   v2.15.0, go-licenses v2.0.1. These were the latest available releases
   when pinned and should be refreshed together.
+- **2026-12-09 — Steam protocol implementation.** The Steam client is
+  implemented from the written spec with configurable base URLs so the
+  full login, session, time-sync, confirmation list, accept/deny and
+  polling paths run against an in-process stub server in tests. The
+  trade-confirmation HTML is parsed with `golang.org/x/net/html`
+  (BSD-3-Clause). Polling applies the 1000ms + 0–500ms throttle and
+  notifies only once per streak of three consecutive failures.
+- **2026-12-09 — Steam UI scope.** The UI provides login, the pending
+  confirmation list with per-item accept/deny, accept/deny all with
+  throttling, polling settings and remember-me sessions stored in
+  `extras.steam.sessionData`. A background poller runs for the first
+  Steam authenticator with a remembered session.
+- **2026-12-09 — Update check and diagnostics.** `totem update-check`
+  and a startup banner check the GitHub latest-release endpoint (check
+  and prompt only, never download). `totem diagnostics` exports a
+  redacted report: versions, settings summary and vault statistics,
+  never secret material.
+- **2026-12-09 — RTL.** Right-to-left layout for `ar` and `ur` follows
+  MyGo's locale handling: the UI forwards the selected language with
+  `mygo.App.SetLocale`, and MyGo lays native UI out in the language's
+  direction.
 - **2026-12-09 — Native integrations.** MyGo already provides tray
   icons, notifications, global shortcuts, clipboard access and native
   file dialogs (all MIT, no additional dependencies and no cgo). The UI

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"os"
 	"sort"
 	"strings"
@@ -18,6 +19,7 @@ import (
 	"github.com/wxccs/totem/internal/platform/clipboard"
 	"github.com/wxccs/totem/internal/platform/hotkey"
 	"github.com/wxccs/totem/internal/platform/notify"
+	"github.com/wxccs/totem/internal/updatecheck"
 	"github.com/wxccs/totem/internal/vault"
 )
 
@@ -261,4 +263,20 @@ func (a *App) viewHotkeyDialog(c *myui.Context) {
 		a.saveVault()
 	}
 	a.hotkeyAuth = nil
+}
+
+// checkUpdates queries the latest release once at startup.
+func (a *App) checkUpdates(version string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+
+	result, err := updatecheck.Check(ctx, "", version)
+	if err != nil || result == nil || !result.UpdateAvailable {
+		return
+	}
+	a.bgResults <- func() {
+		a.updateBanner = i18n.Format("update.available", map[string]string{
+			"version": result.LatestVersion,
+		})
+	}
 }

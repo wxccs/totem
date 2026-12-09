@@ -27,6 +27,7 @@ import (
 	"github.com/wxccs/totem/internal/platform/singleinstance"
 	"github.com/wxccs/totem/internal/secret"
 	"github.com/wxccs/totem/internal/settings"
+	"github.com/wxccs/totem/internal/steam"
 	"github.com/wxccs/totem/internal/ui/listrow"
 	"github.com/wxccs/totem/internal/vault"
 )
@@ -42,6 +43,7 @@ type Config struct {
 	Logger     *slog.Logger
 	ConfigPath string
 	Minimize   bool
+	Version    string
 }
 
 // App holds the UI state that lives between frames.
@@ -94,6 +96,12 @@ type App struct {
 	tray    *mygo.Tray
 	hotkeys *platformhotkey.Manager
 
+	steamDlg      steamDialogState
+	steamClient   *steam.Client
+	bgResults     chan func()
+	steamPollers  map[string]*steam.Poller
+	steamPollStop chan struct{}
+
 	hotkeyOpen   bool
 	hotkeyAuth   *vault.Authenticator
 	hotkeyValue  string
@@ -104,6 +112,7 @@ type App struct {
 	lastAutoCode   map[string]string
 	lockedPayloads map[string]*vault.LockedPayload
 	errorBanner    string
+	updateBanner   string
 }
 
 // Run opens the totem window and runs the application loop.
@@ -140,11 +149,18 @@ func Run(cfg Config) error {
 		phase:          phaseCreate,
 		lastAutoCode:   map[string]string{},
 		lockedPayloads: map[string]*vault.LockedPayload{},
+		bgResults:      make(chan func(), 32),
+		steamPollers:   map[string]*steam.Poller{},
+		steamPollStop:  make(chan struct{}),
 	}
 	if _, err := os.Stat(vaultPath); err == nil {
 		app.phase = phaseLocked
 	}
 	app.startupOpen = true
+
+	if loaded.UpdateCheck.Enabled && cfg.Version != "" && cfg.Version != "dev" {
+		go app.checkUpdates(cfg.Version)
+	}
 
 	configDir := filepath.Dir(settingsPath)
 	instance, running, instanceErr := singleinstance.Acquire(configDir)
@@ -210,9 +226,11 @@ func (a *App) clock(window *mygo.Window) {
 	}
 }
 
-// applyLanguage switches the active translation catalog.
+// applyLanguage switches the active translation catalog. MyGo also follows
+// the language for right-to-left layout (Arabic, Urdu).
 func applyLanguage(language string) {
 	i18n.SetLanguage(language)
+	mygo.App.SetLocale(language)
 }
 
 // applyThemeSource applies the persisted theme preference.
@@ -260,6 +278,15 @@ func (a *App) view(c *myui.Context) {
 				a.errorBanner = ""
 			}
 		}
+		if a.updateBanner != "" {
+			closed := false
+			feedback.Alert(c, a.updateBanner, feedback.AlertProps{
+				Type: feedback.Info, Closed: &closed,
+			})
+			if closed {
+				a.updateBanner = ""
+			}
+		}
 		layout.ScrollArea(c, layout.ScrollAreaProps{Fade: true}, func() {
 			myui.Column(c).FillWidth().Padding(16).Gap(8).Children(func() {
 				if len(a.vault.Authenticators) == 0 {
@@ -281,6 +308,7 @@ func (a *App) view(c *myui.Context) {
 	a.viewDeleteDialog(c)
 	a.viewInfoDialog(c)
 	a.viewHotkeyDialog(c)
+	a.viewSteamDialog(c)
 }
 
 // viewStartup renders the vault unlock or creation modal.
@@ -585,9 +613,21 @@ func (a *App) saveVault() {
 	a.applyHotkeys()
 }
 
-// tick advances time-dependent state: re-locks expired authenticators and
-// copies new codes for authenticators with Copy on New Code enabled.
+// tick advances time-dependent state: applies background Steam results,
+// re-locks expired authenticators and copies new codes for authenticators
+// with Copy on New Code enabled.
 func (a *App) tick() {
+	if a.bgResults != nil {
+	drain:
+		for {
+			select {
+			case apply := <-a.bgResults:
+				apply()
+			default:
+				break drain
+			}
+		}
+	}
 	for _, auth := range a.model.Expire(a.now) {
 		payload, ok := a.lockedPayloads[auth.ID]
 		if !ok {
@@ -600,6 +640,8 @@ func (a *App) tick() {
 		delete(a.lockedPayloads, auth.ID)
 		a.saveVault()
 	}
+
+	a.steamPollTick()
 
 	for _, auth := range a.vault.Authenticators {
 		if auth.Locked || !auth.AutoRefresh || !auth.CopyOnCode || auth.Type != secret.TypeTOTP {

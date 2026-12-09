@@ -39,6 +39,7 @@ func NewRootCmd(logger *slog.Logger) *cobra.Command {
 				Logger:     logger,
 				ConfigPath: opts.configPath,
 				Minimize:   opts.minimize,
+				Version:    buildVersion,
 			})
 		},
 	}
@@ -50,6 +51,8 @@ func NewRootCmd(logger *slog.Logger) *cobra.Command {
 	root.AddCommand(newImportCmd(logger, opts))
 	root.AddCommand(newExportCmd(logger, opts))
 	root.AddCommand(newImportOtpAuthCmd(logger, opts))
+	root.AddCommand(newDiagnosticsCmd(logger, opts))
+	root.AddCommand(newUpdateCheckCmd(logger))
 
 	log.Debug("root command assembled")
 	return root

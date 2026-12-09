@@ -153,9 +153,10 @@ func (a *App) rowMenu(auth *vault.Authenticator) []overlay.MenuItem {
 			Key: "serial", Label: i18n.T("row.showSerial"), Icon: lucide.Shield(),
 		})
 	case secret.TypeSteam:
-		items = append(items, overlay.MenuItem{
-			Key: "steam", Label: i18n.T("row.showSteam"), Icon: lucide.Gamepad2(),
-		})
+		items = append(items,
+			overlay.MenuItem{Key: "steam", Label: i18n.T("row.showSteam"), Icon: lucide.Gamepad2()},
+			overlay.MenuItem{Key: "confirmations", Label: i18n.T("row.confirmations"), Icon: lucide.ShieldCheck()},
+		)
 	}
 
 	items = append(items, overlay.MenuItem{Divider: true},
@@ -203,6 +204,8 @@ func (a *App) handleRowAction(c *myui.Context, auth *vault.Authenticator, key st
 	case "serial", "steam":
 		a.infoAuth = auth
 		a.infoOpen = true
+	case "confirmations":
+		a.openSteamDialog(auth)
 	case "delete":
 		a.deleteAuth = auth
 		a.deleteOpen = true
