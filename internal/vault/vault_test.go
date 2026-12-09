@@ -44,6 +44,7 @@ func sampleVault() *Vault {
 				AutoRefresh: true,
 				CopyOnCode:  false,
 				Icon:        Icon{Kind: "preset", Value: "example"},
+				Metadata:    map[string]string{"color": "blue"},
 				Hotkey: &Hotkey{
 					Key:    "K",
 					Mods:   []string{"ctrl", "alt"},
@@ -320,9 +321,9 @@ func TestMergeAuthenticators(t *testing.T) {
 		{Name: "Fresh entry", Type: secret.TypeTOTP, Secret: []byte{2}, Digits: 6, Period: 30},
 	}
 
-	added, renamed := MergeAuthenticators(v, entries, now)
-	if added != 2 || renamed != 1 {
-		t.Fatalf("added/renamed = %d/%d, want 2/1", added, renamed)
+	added, renamed, skipped := MergeAuthenticators(v, entries, now)
+	if added != 2 || renamed != 1 || skipped != 0 {
+		t.Fatalf("added/renamed/skipped = %d/%d/%d, want 2/1/0", added, renamed, skipped)
 	}
 
 	seenIDs := map[string]bool{}
@@ -340,5 +341,56 @@ func TestMergeAuthenticators(t *testing.T) {
 	}
 	if v.NextOrder != 5 {
 		t.Errorf("NextOrder = %d, want 5", v.NextOrder)
+	}
+}
+
+func TestFindDuplicateAuthenticator(t *testing.T) {
+	v := sampleVault()
+
+	duplicate := &Authenticator{Type: secret.TypeTOTP, Secret: []byte("12345678901234567890")}
+	if found := FindDuplicate(v.Authenticators, duplicate); found == nil || found.Name != "Example TOTP" {
+		t.Errorf("duplicate not found: %+v", found)
+	}
+
+	otherType := &Authenticator{Type: secret.TypeHOTP, Secret: []byte("12345678901234567890")}
+	if found := FindDuplicate(v.Authenticators, otherType); found != nil {
+		t.Errorf("different type matched as duplicate: %+v", found)
+	}
+
+	locked := &Authenticator{ID: "locked", Name: "Locked", Type: secret.TypeTOTP, Locked: true}
+	if found := FindDuplicate([]*Authenticator{locked}, duplicate); found != nil {
+		t.Errorf("locked authenticator without a secret matched as duplicate: %+v", found)
+	}
+}
+
+func TestMergeAuthenticatorsSkipsDuplicates(t *testing.T) {
+	v := sampleVault()
+	now := fixedTime().Add(time.Hour)
+
+	entries := []*Authenticator{
+		{Name: "Duplicate TOTP", Type: secret.TypeTOTP, Secret: []byte("12345678901234567890")},
+		{Name: "Batch A", Type: secret.TypeTOTP, Secret: []byte("batch-secret")},
+		{Name: "Batch A again", Type: secret.TypeTOTP, Secret: []byte("batch-secret")},
+		{Name: "Fresh", Type: secret.TypeTOTP, Secret: []byte("fresh-secret"),
+			Metadata: map[string]string{"color": "blue"}},
+	}
+
+	added, renamed, skipped := MergeAuthenticators(v, entries, now)
+	if added != 2 || renamed != 0 || skipped != 2 {
+		t.Fatalf("added/renamed/skipped = %d/%d/%d, want 2/0/2", added, renamed, skipped)
+	}
+
+	fresh := v.Authenticators[len(v.Authenticators)-1]
+	if fresh.Name != "Fresh" || fresh.Metadata["color"] != "blue" {
+		t.Errorf("fresh entry = %+v", fresh)
+	}
+
+	seen := map[string]secret.Type{}
+	for _, auth := range v.Authenticators {
+		key := string(auth.Secret)
+		if previous, ok := seen[key]; ok && previous == auth.Type {
+			t.Errorf("duplicate secret %q imported twice", key)
+		}
+		seen[key] = auth.Type
 	}
 }

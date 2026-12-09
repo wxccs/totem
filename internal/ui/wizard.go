@@ -59,6 +59,7 @@ type wizardState struct {
 	secretBytes []byte
 	uri         string
 	qrSource    string
+	metadata    map[string]string
 
 	digits    float64
 	period    float64
@@ -305,6 +306,12 @@ func (a *App) wizardNext(w *wizardState) {
 		w.step = 1
 	case 1:
 		if a.parseWizardInputs(w) {
+			if duplicate := a.duplicateAuthenticator(w); duplicate != nil {
+				w.errorMsg = i18n.Format("wizard.duplicate", map[string]string{
+					"name": duplicate.Name,
+				})
+				return
+			}
 			w.step = 2
 		}
 	case 2:
@@ -340,6 +347,7 @@ func (a *App) parseWizardInputs(w *wizardState) bool {
 	}
 	w.secretBytes = secretBytes
 	w.secretText = otp.EncodeBase32(secretBytes)
+	w.metadata = nil
 	return true
 }
 
@@ -360,11 +368,24 @@ func (a *App) decodeWizardQR(w *wizardState) {
 	applyWizardParams(w, params)
 }
 
+// duplicateAuthenticator returns an existing entry with the same type and
+// secret as the wizard's input, or nil when the entry is unique.
+func (a *App) duplicateAuthenticator(w *wizardState) *vault.Authenticator {
+	if a.vault == nil {
+		return nil
+	}
+	return vault.FindDuplicate(a.vault.Authenticators, &vault.Authenticator{
+		Type:   w.typ,
+		Secret: w.secretBytes,
+	})
+}
+
 // applyWizardParams copies parsed otpauth parameters into the wizard.
 func applyWizardParams(w *wizardState, params *otpauth.Params) {
 	w.typ = params.Type
 	w.secretBytes = params.Secret
 	w.secretText = otp.EncodeBase32(params.Secret)
+	w.metadata = params.Metadata
 	if params.Issuer != "" {
 		w.issuer = params.Issuer
 	}
@@ -412,6 +433,12 @@ func wizardCode(w *wizardState, now time.Time) (string, error) {
 func (a *App) wizardFinish(c *myui.Context, w *wizardState) {
 	if len(w.secretBytes) == 0 {
 		w.errorMsg = i18n.T("wizard.verify.required")
+		return
+	}
+	if duplicate := a.duplicateAuthenticator(w); duplicate != nil {
+		w.errorMsg = i18n.Format("wizard.duplicate", map[string]string{
+			"name": duplicate.Name,
+		})
 		return
 	}
 
@@ -462,6 +489,7 @@ func (a *App) wizardFinish(c *myui.Context, w *wizardState) {
 			}
 			return icon
 		}()},
+		Metadata:  w.metadata,
 		CreatedAt: a.now,
 		UpdatedAt: a.now,
 	}

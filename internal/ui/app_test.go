@@ -12,6 +12,7 @@ import (
 	myui "github.com/egoist/mygo/ui"
 
 	"github.com/wxccs/totem/internal/i18n"
+	"github.com/wxccs/totem/internal/otp"
 	"github.com/wxccs/totem/internal/secret"
 	"github.com/wxccs/totem/internal/settings"
 	"github.com/wxccs/totem/internal/ui/listrow"
@@ -338,6 +339,123 @@ func TestDataFlowExportValidation(t *testing.T) {
 	app.submitDataFlow()
 	if app.dataFlow.errorMsg == "" || app.dataFlow.busy {
 		t.Errorf("mismatched confirmation accepted: %+v", app.dataFlow)
+	}
+}
+
+func TestWizardRejectsDuplicateSecret(t *testing.T) {
+	app := testViewApp(t)
+	app.openWizard()
+	app.wizard.templateKey = "generic-totp"
+	app.wizardNext(&app.wizard)
+
+	app.wizard.secretText = otp.EncodeBase32([]byte("12345678901234567890"))
+	app.wizardNext(&app.wizard)
+	if app.wizard.step != 1 {
+		t.Fatalf("wizard advanced to step %d on a duplicate secret", app.wizard.step)
+	}
+	if !strings.Contains(app.wizard.errorMsg, "same secret") {
+		t.Errorf("error = %q", app.wizard.errorMsg)
+	}
+}
+
+func TestWizardKeepsMetadataFromURI(t *testing.T) {
+	app := testViewApp(t)
+	app.openWizard()
+	app.wizard.templateKey = "generic-totp"
+	app.wizard.uri = "otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP&color=blue"
+	app.wizard.step = 1
+
+	app.wizardNext(&app.wizard)
+	if app.wizard.step != 2 {
+		t.Fatalf("wizard stopped at step %d: %q", app.wizard.step, app.wizard.errorMsg)
+	}
+	if app.wizard.metadata["color"] != "blue" {
+		t.Errorf("metadata = %+v", app.wizard.metadata)
+	}
+}
+
+func TestWizardFinishStoresMetadata(t *testing.T) {
+	app := testViewApp(t)
+	secretBytes := []byte("metadata-secret-123")
+	app.wizard = wizardState{
+		open: true, step: 3,
+		typ:         secret.TypeTOTP,
+		name:        "Metadata Entry",
+		secretBytes: secretBytes,
+		secretText:  otp.EncodeBase32(secretBytes),
+		digits:      6, period: 30, algorithm: "SHA1",
+		icon:     "default",
+		metadata: map[string]string{"color": "blue"},
+	}
+
+	tester := myui.NewTester(app.view, 960, 720)
+	if err := tester.Click("Finish"); err != nil {
+		t.Fatalf("Click Finish: %v", err)
+	}
+
+	var added *vault.Authenticator
+	for _, auth := range app.vault.Authenticators {
+		if auth.Name == "Metadata Entry" {
+			added = auth
+		}
+	}
+	if added == nil {
+		t.Fatal("wizard did not add the authenticator")
+	}
+	if added.Metadata["color"] != "blue" {
+		t.Errorf("metadata = %+v", added.Metadata)
+	}
+}
+
+func TestOtpAuthExportImportFileSkipsDuplicates(t *testing.T) {
+	source := testViewApp(t)
+	source.vault.Authenticators[0].Metadata = map[string]string{"color": "blue"}
+	source.vault.Authenticators[2].Extras.Steam = &vault.SteamExtras{
+		DeviceID: "android:00112233-4455-6677-8899-aabbccddeeff",
+	}
+	source.vault.Authenticators[3].Extras.BattleNet = &vault.BattleNetExtras{
+		Serial: "US-1234-5678-9012",
+	}
+	path := filepath.Join(t.TempDir(), "authenticators.txt")
+
+	exported, locked, unsupported, err := exportOtpAuthFile(source.vault, path)
+	if err != nil {
+		t.Fatalf("exportOtpAuthFile: %v", err)
+	}
+	if exported != 4 || locked != 0 || unsupported != 1 {
+		t.Errorf("export counts = %d/%d/%d, want 4/0/1", exported, locked, unsupported)
+	}
+
+	entries, err := readOtpAuthFile(path)
+	if err != nil {
+		t.Fatalf("readOtpAuthFile: %v", err)
+	}
+	if len(entries) != 4 {
+		t.Fatalf("parsed %d entries, want 4", len(entries))
+	}
+
+	target := testViewApp(t)
+	target.vault = &vault.Vault{Version: 1, UpdatedAt: time.Now().UTC(), Authenticators: []*vault.Authenticator{}}
+	target.model = listrow.New(target.vault.Authenticators, listrow.ViewFlat, nil)
+
+	added, renamed, skipped := vault.MergeAuthenticators(target.vault, entries, time.Now())
+	if added != 4 || renamed != 0 || skipped != 0 {
+		t.Fatalf("added/renamed/skipped = %d/%d/%d, want 4/0/0", added, renamed, skipped)
+	}
+
+	var withMetadata *vault.Authenticator
+	for _, auth := range target.vault.Authenticators {
+		if auth.Metadata["color"] == "blue" {
+			withMetadata = auth
+		}
+	}
+	if withMetadata == nil {
+		t.Error("metadata was not carried through the file round trip")
+	}
+
+	addedAgain, _, skippedAgain := vault.MergeAuthenticators(target.vault, entries, time.Now())
+	if addedAgain != 0 || skippedAgain != 4 {
+		t.Errorf("second import added/skipped = %d/%d, want 0/4", addedAgain, skippedAgain)
 	}
 }
 

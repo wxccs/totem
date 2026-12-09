@@ -3,6 +3,7 @@ package ui
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -17,6 +18,9 @@ import (
 
 	"github.com/wxccs/totem/internal/backup"
 	"github.com/wxccs/totem/internal/i18n"
+	"github.com/wxccs/totem/internal/logging"
+	"github.com/wxccs/totem/internal/otpauthio"
+	"github.com/wxccs/totem/internal/secret"
 	"github.com/wxccs/totem/internal/settings"
 	"github.com/wxccs/totem/internal/vault"
 	"github.com/wxccs/totem/internal/winauthimport"
@@ -219,7 +223,7 @@ func (a *App) startWinAuthImport() {
 // startBackupExport asks where to write the backup.
 func (a *App) startBackupExport() {
 	a.settingsOpen = false
-	a.chooseSaveFile("totem-backup.zip", []mygo.FileFilter{
+	a.chooseSaveFile(i18n.T("data.export.title"), "totem-backup.zip", []mygo.FileFilter{
 		{Name: "totem backup", Extensions: []string{"zip"}},
 	}, func(path string) {
 		if filepath.Ext(path) == "" {
@@ -227,6 +231,171 @@ func (a *App) startBackupExport() {
 		}
 		a.dataFlow = dataFlowState{kind: dataFlowExport, open: true, path: path}
 	})
+}
+
+// startOtpAuthImport asks for a text file of otpauth URIs and imports it in
+// the background.
+func (a *App) startOtpAuthImport() {
+	const fn = "internal.ui.App.startOtpAuthImport"
+	log := logging.WithFn(a.logger, fn)
+
+	a.settingsOpen = false
+	a.chooseOpenFile(i18n.T("data.importOtpAuth"), []string{"txt"}, func(path string) {
+		log.Info("otpauth file import started", "source", path)
+		go func() {
+			entries, err := readOtpAuthFile(path)
+			a.bgResults <- func() {
+				a.finishOtpAuthImport(path, entries, err)
+			}
+		}()
+	})
+}
+
+// finishOtpAuthImport merges parsed otpauth entries on the main thread and
+// reports the duplicate count.
+func (a *App) finishOtpAuthImport(source string, entries []*vault.Authenticator, err error) {
+	const fn = "internal.ui.App.finishOtpAuthImport"
+	log := logging.WithFn(a.logger, fn)
+
+	if err != nil {
+		log.Error("otpauth file import failed", "source", source, "error", err)
+		a.errorBanner = i18n.Errorf(err)
+		return
+	}
+	if a.vault == nil {
+		log.Error("otpauth file import without an open vault", "source", source)
+		a.errorBanner = i18n.Errorf(errors.New("vault is locked"))
+		return
+	}
+
+	added, renamed, skipped := vault.MergeAuthenticators(a.vault, entries, time.Now())
+	a.saveVault()
+
+	log.Info("otpauth file import complete",
+		"source", source, "added", added, "renamed", renamed, "skippedDuplicates", skipped)
+	message := i18n.Format("data.otpAuth.importDone", map[string]string{
+		"added":   strconv.Itoa(added),
+		"skipped": strconv.Itoa(skipped),
+	})
+	if renamed > 0 {
+		message += " " + i18n.Format("data.winAuth.renamed", map[string]string{
+			"renamed": strconv.Itoa(renamed),
+		})
+	}
+	a.updateBanner = message
+}
+
+// startOtpAuthExport asks where to write the plain-text export and opens
+// the confirmation dialog.
+func (a *App) startOtpAuthExport() {
+	a.settingsOpen = false
+	a.chooseSaveFile(i18n.T("data.exportOtpAuth"), "totem-otpauth.txt", []mygo.FileFilter{
+		{Name: "otpauth URIs", Extensions: []string{"txt"}},
+	}, func(path string) {
+		if filepath.Ext(path) == "" {
+			path += ".txt"
+		}
+		a.otpAuthExportPath = path
+		a.otpAuthExportError = ""
+		a.otpAuthExportOpen = true
+	})
+}
+
+// viewOtpAuthExportDialog renders the plaintext export confirmation.
+func (a *App) viewOtpAuthExportDialog(c *myui.Context) {
+	if !a.otpAuthExportOpen {
+		return
+	}
+
+	feedback.Modal(c, &a.otpAuthExportOpen, feedback.ModalProps{
+		Title: i18n.T("data.exportOtpAuth"), Width: 440, NoFooter: true,
+	}, func() {
+		myui.Column(c).Gap(12).Children(func() {
+			feedback.Alert(c, i18n.T("data.otpAuth.exportWarning"), feedback.AlertProps{Type: feedback.Warning})
+			display.Text(c, a.otpAuthExportPath, display.TextProps{
+				Type: display.TextSecondary, FontSize: 12,
+			})
+			if a.otpAuthExportError != "" {
+				feedback.Alert(c, a.otpAuthExportError, feedback.AlertProps{Type: feedback.Error})
+			}
+			myui.Row(c).Gap(8).Justify(myui.End).Children(func() {
+				if action.Button(c, i18n.T("common.cancel"), action.ButtonProps{}).Clicked() {
+					a.otpAuthExportOpen = false
+				}
+				if action.Button(c, i18n.T("common.export"), action.ButtonProps{Variant: action.Primary}).Clicked() {
+					a.runOtpAuthExport()
+				}
+			})
+		})
+	})
+	if !a.otpAuthExportOpen {
+		a.otpAuthExportPath = ""
+		a.otpAuthExportError = ""
+	}
+}
+
+// runOtpAuthExport writes the plaintext export and reports the counts.
+func (a *App) runOtpAuthExport() {
+	const fn = "internal.ui.App.runOtpAuthExport"
+	log := logging.WithFn(a.logger, fn)
+
+	path := a.otpAuthExportPath
+	exported, locked, unsupported, err := exportOtpAuthFile(a.vault, path)
+	if err != nil {
+		log.Error("otpauth file export failed", "output", path, "error", err)
+		a.otpAuthExportError = i18n.Errorf(err)
+		return
+	}
+
+	log.Info("otpauth file export complete",
+		"output", path, "exported", exported, "locked", locked, "unsupported", unsupported)
+	a.otpAuthExportOpen = false
+	a.updateBanner = i18n.Format("data.otpAuth.exportDone", map[string]string{
+		"exported":    strconv.Itoa(exported),
+		"path":        path,
+		"locked":      strconv.Itoa(locked),
+		"unsupported": strconv.Itoa(unsupported),
+	})
+}
+
+// readOtpAuthFile parses a text file that holds one otpauth URI per line.
+func readOtpAuthFile(path string) ([]*vault.Authenticator, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, fmt.Errorf("import-otpauth: opening %s: %w", path, err)
+	}
+	defer func() { _ = file.Close() }()
+	return otpauthio.ImportText(file)
+}
+
+// exportOtpAuthFile writes unlocked authenticators as otpauth URIs and
+// reports how many were exported, skipped as locked and skipped as
+// not representable.
+func exportOtpAuthFile(v *vault.Vault, path string) (exported, locked, unsupported int, err error) {
+	if v == nil {
+		return 0, 0, 0, errors.New("export-otpauth: no vault")
+	}
+
+	exportable := make([]*vault.Authenticator, 0, len(v.Authenticators))
+	for _, auth := range v.Authenticators {
+		switch {
+		case auth == nil || auth.Locked || len(auth.Secret) == 0:
+			locked++
+		case auth.Type == secret.TypeTrion:
+			unsupported++
+		default:
+			exportable = append(exportable, auth)
+		}
+	}
+
+	text, err := otpauthio.ExportText(exportable)
+	if err != nil {
+		return 0, 0, 0, err
+	}
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		return 0, 0, 0, fmt.Errorf("export-otpauth: writing %s: %w", path, err)
+	}
+	return len(exportable), locked, unsupported, nil
 }
 
 // startBackupImport asks for a backup archive.
@@ -260,10 +429,10 @@ func (a *App) chooseOpenFile(title string, extensions []string, then func(path s
 }
 
 // chooseSaveFile opens a native save dialog off the main thread.
-func (a *App) chooseSaveFile(defaultName string, filters []mygo.FileFilter, then func(path string)) {
+func (a *App) chooseSaveFile(title, defaultName string, filters []mygo.FileFilter, then func(path string)) {
 	go func() {
 		path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
-			Title:       i18n.T("data.export.title"),
+			Title:       title,
 			DefaultPath: defaultName,
 			Filters:     filters,
 		})

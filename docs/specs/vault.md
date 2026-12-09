@@ -32,7 +32,10 @@ ciphertext: AES-256-GCM(key, nonce, plaintext=vault JSON, aad = magic||version||
   unavailable, degrade with a prompt.
 - **Vault JSON**: `{ version, updatedAt, nextOrder, authenticators: [...] }`;
   each entry:
-  `{ id(UUID), order(int), name, issuer, type, secret(b64), digits, period, algorithm, counter(hotp), autoRefresh, copyOnCode, icon{kind:"preset"|"embedded", value}, hotkey{key, mods, action}|null, createdAt, updatedAt, extras{ battlenet{serial, restoreCodeVerified}, steam{deviceId, steamData, sessionData}, trion{serial, deviceId} }, locked(bool), lockedPayload{kdf…same as vault header}|null }`
+  `{ id(UUID), order(int), name, issuer, type, secret(b64), digits, period, algorithm, counter(hotp), autoRefresh, copyOnCode, icon{kind:"preset"|"embedded", value}, hotkey{key, mods, action}|null, createdAt, updatedAt, extras{ battlenet{serial, restoreCodeVerified}, steam{deviceId, steamData, sessionData}, trion{serial, deviceId} }, metadata{string: string}|null, locked(bool), lockedPayload{kdf…same as vault header}|null }`.
+  `metadata` preserves otpauth query parameters that totem does not
+  interpret; it is written back when the entry is exported as an otpauth
+  URI.
 - **Per-authenticator lock**: when `locked=true`, `secret` and `extras`
   are cleared and stored in `lockedPayload` (same AEAD scheme, independent
   salt/nonce, independent passphrase); after showing a code the entry

@@ -15,6 +15,14 @@ import (
 // ErrInvalidURI is returned for malformed or unsupported otpauth URIs.
 var ErrInvalidURI = errors.New("otpauth: invalid otpauth URI")
 
+// knownQueryParams lists the query parameters that Params decodes. Any
+// other parameter is preserved as metadata so it survives a round trip.
+var knownQueryParams = map[string]bool{
+	"secret": true, "issuer": true, "digits": true, "period": true,
+	"algorithm": true, "counter": true, "icon": true, "serial": true,
+	"deviceid": true, "data": true,
+}
+
 // Params holds the decoded fields of an otpauth:// URI.
 type Params struct {
 	Type      secret.Type
@@ -32,6 +40,10 @@ type Params struct {
 	Serial    string
 	DeviceID  string
 	SteamData string
+
+	// Metadata carries query parameters that the otpauth format does not
+	// define, so third-party fields survive import and export.
+	Metadata map[string]string
 }
 
 // Parse decodes an otpauth:// URI.
@@ -124,7 +136,28 @@ func Parse(raw string) (*Params, error) {
 		Serial:    query.Get("serial"),
 		DeviceID:  query.Get("deviceid"),
 		SteamData: query.Get("data"),
+		Metadata:  collectMetadata(query),
 	}, nil
+}
+
+// collectMetadata returns the query parameters not defined by the otpauth
+// format. Repeated keys keep their first value.
+func collectMetadata(query url.Values) map[string]string {
+	var metadata map[string]string
+	for key, values := range query {
+		if key == "" || knownQueryParams[key] {
+			continue
+		}
+		if metadata == nil {
+			metadata = make(map[string]string)
+		}
+		if len(values) > 0 {
+			metadata[key] = values[0]
+			continue
+		}
+		metadata[key] = ""
+	}
+	return metadata
 }
 
 // Generate renders Params as an otpauth:// URI.
@@ -182,6 +215,12 @@ func Generate(params *Params) (string, error) {
 	}
 	if params.SteamData != "" {
 		query.Set("data", params.SteamData)
+	}
+	for key, value := range params.Metadata {
+		if key == "" || knownQueryParams[key] {
+			continue
+		}
+		query.Set(key, value)
 	}
 
 	uri := url.URL{

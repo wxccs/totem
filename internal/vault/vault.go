@@ -3,6 +3,7 @@
 package vault
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/binary"
@@ -65,7 +66,10 @@ type Authenticator struct {
 	CreatedAt   time.Time   `json:"createdAt"`
 	UpdatedAt   time.Time   `json:"updatedAt"`
 	Extras      Extras      `json:"extras"`
-	Locked      bool        `json:"locked"`
+	// Metadata carries otpauth query parameters that totem does not
+	// interpret, so third-party fields survive import and export.
+	Metadata map[string]string `json:"metadata,omitempty"`
+	Locked   bool              `json:"locked"`
 	// LockedPayload carries the independently encrypted secret and extras
 	// while an authenticator is locked.
 	LockedPayload *LockedPayload `json:"lockedPayload,omitempty"`
@@ -570,12 +574,32 @@ func randomBytes(n int) ([]byte, error) {
 	return buf, nil
 }
 
-// MergeAuthenticators appends entries to the vault, resolving duplicate
-// names with a numeric suffix and replacing empty or colliding IDs. It
-// returns how many entries were added and how many names changed.
-func MergeAuthenticators(v *Vault, entries []*Authenticator, now time.Time) (int, int) {
+// FindDuplicate returns the first authenticator with the same type and an
+// identical secret as candidate, or nil when none matches. Entries without
+// a readable secret, such as locked authenticators, cannot be compared and
+// never match.
+func FindDuplicate(auths []*Authenticator, candidate *Authenticator) *Authenticator {
+	if candidate == nil || candidate.Locked || len(candidate.Secret) == 0 {
+		return nil
+	}
+	for _, auth := range auths {
+		if auth == nil || auth.Locked || len(auth.Secret) == 0 {
+			continue
+		}
+		if auth.Type == candidate.Type && bytes.Equal(auth.Secret, candidate.Secret) {
+			return auth
+		}
+	}
+	return nil
+}
+
+// MergeAuthenticators appends entries to the vault, skipping entries whose
+// type and secret already exist, resolving duplicate names with a numeric
+// suffix and replacing empty or colliding IDs. It returns how many entries
+// were added, how many names changed and how many duplicates were skipped.
+func MergeAuthenticators(v *Vault, entries []*Authenticator, now time.Time) (added, renamed, skipped int) {
 	if v == nil {
-		return 0, 0
+		return 0, 0, 0
 	}
 	if v.Version == 0 {
 		v.Version = fileVersion
@@ -588,9 +612,13 @@ func MergeAuthenticators(v *Vault, entries []*Authenticator, now time.Time) (int
 		usedNames[existing.Name] = true
 	}
 
-	added, renamed := 0, 0
+	added, renamed = 0, 0
 	for _, entry := range entries {
 		if entry == nil {
+			continue
+		}
+		if FindDuplicate(v.Authenticators, entry) != nil {
+			skipped++
 			continue
 		}
 
@@ -631,5 +659,5 @@ func MergeAuthenticators(v *Vault, entries []*Authenticator, now time.Time) (int
 	}
 
 	v.UpdatedAt = now
-	return added, renamed
+	return added, renamed, skipped
 }

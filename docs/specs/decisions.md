@@ -287,3 +287,21 @@ the allow-list as the final gate.
   current action releases (checkout v7, setup-go v7,
   golangci-lint-action v9); `actions/checkout@v4` cannot fetch SHA-256
   commits and fails with "couldn't find remote ref".
+- **2026-12-09 — Batch otpauth import/export, metadata and duplicates.**
+  The native UI's Import / Export menu and Settings data section gain
+  "Import otpauth file…" and "Export otpauth file…" entries for plain
+  text files with one URI per line; the CLI subcommands keep the same
+  behavior. Query parameters that the otpauth format does not define
+  (`secret`, `issuer`, `digits`, `period`, `algorithm`, `counter`,
+  `icon`, `serial`, `deviceid`, `data`) are stored on the vault entry as
+  `metadata` and written back as individual query parameters on export,
+  in both the UI and the CLI. Unknown fields survive a round trip without
+  changing URIs understood by other authenticator apps. A newly added or
+  imported entry is a duplicate when its `type` and `secret` both match
+  an existing entry (or an earlier entry in the same batch). Duplicates
+  are skipped and counted; matching entries whose names collide with
+  other secrets still receive the existing ` (2)` suffix rule. Locked
+  entries cannot be compared and are never skipped as duplicates. The
+  UI export requires a plaintext warning confirmation and skips locked
+  and Trion entries, reporting both counts; the CLI continues to unlock
+  locked entries interactively before exporting.

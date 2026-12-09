@@ -125,6 +125,92 @@ func TestGenerateRoundTrip(t *testing.T) {
 	}
 }
 
+func TestParseCollectsUnknownFieldsAsMetadata(t *testing.T) {
+	raw := "otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP&color=blue&image=https%3A%2F%2Fexample.com%2Flogo.png"
+
+	params, err := Parse(raw)
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	if params.Metadata["color"] != "blue" || params.Metadata["image"] != "https://example.com/logo.png" {
+		t.Errorf("metadata = %+v", params.Metadata)
+	}
+}
+
+func TestParseWithoutUnknownFieldsHasNoMetadata(t *testing.T) {
+	raw := "otpauth://totp/Example?secret=JBSWY3DPEHPK3PXP&digits=6&issuer=Example"
+
+	params, err := Parse(raw)
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	if len(params.Metadata) != 0 {
+		t.Errorf("metadata = %+v, want none", params.Metadata)
+	}
+}
+
+func TestGenerateCarriesMetadata(t *testing.T) {
+	params := &Params{
+		Type:      secret.TypeTOTP,
+		Label:     "alice",
+		Issuer:    "Example",
+		Secret:    []byte("Hello!\xDE\xAD\xBE\xEF"),
+		Digits:    6,
+		Period:    30,
+		Algorithm: otp.SHA1,
+		Metadata: map[string]string{
+			"color": "blue",
+			"image": "https://example.com/logo.png",
+		},
+	}
+
+	raw, err := Generate(params)
+	if err != nil {
+		t.Fatalf("Generate: %v", err)
+	}
+	if !strings.Contains(raw, "color=blue") {
+		t.Errorf("generated URI lacks metadata: %s", raw)
+	}
+
+	parsed, err := Parse(raw)
+	if err != nil {
+		t.Fatalf("Parse generated: %v", err)
+	}
+	for key, want := range params.Metadata {
+		if parsed.Metadata[key] != want {
+			t.Errorf("metadata[%q] = %q, want %q", key, parsed.Metadata[key], want)
+		}
+	}
+}
+
+func TestGenerateIgnoresReservedMetadataKeys(t *testing.T) {
+	params := &Params{
+		Type:      secret.TypeTOTP,
+		Label:     "alice",
+		Issuer:    "Example",
+		Secret:    []byte("Hello!\xDE\xAD\xBE\xEF"),
+		Digits:    6,
+		Period:    30,
+		Algorithm: otp.SHA1,
+		Metadata:  map[string]string{"digits": "8", "secret": "AAAA", "counter": "9"},
+	}
+
+	raw, err := Generate(params)
+	if err != nil {
+		t.Fatalf("Generate: %v", err)
+	}
+	parsed, err := Parse(raw)
+	if err != nil {
+		t.Fatalf("Parse generated: %v", err)
+	}
+	if parsed.Digits != 6 || parsed.Counter != 0 {
+		t.Errorf("reserved metadata overrode structured fields: %+v", parsed)
+	}
+	if string(parsed.Secret) != string(params.Secret) {
+		t.Errorf("secret = %x, want %x", parsed.Secret, params.Secret)
+	}
+}
+
 func TestGenerateHOTP(t *testing.T) {
 	params := &Params{
 		Type:      secret.TypeHOTP,

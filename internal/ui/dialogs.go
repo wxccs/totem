@@ -102,6 +102,14 @@ func (a *App) viewSettings(c *myui.Context) {
 						if action.Button(c, i18n.T("data.importWinAuth"), action.ButtonProps{}).Clicked() {
 							a.startWinAuthImport()
 						}
+						if action.Button(c, i18n.T("data.importOtpAuth"), action.ButtonProps{}).Clicked() {
+							a.startOtpAuthImport()
+						}
+					})
+					myui.Row(c).Gap(8).Children(func() {
+						if action.Button(c, i18n.T("data.exportOtpAuth"), action.ButtonProps{}).Clicked() {
+							a.startOtpAuthExport()
+						}
 						if action.Button(c, i18n.T("data.exportBackup"), action.ButtonProps{}).Clicked() {
 							a.startBackupExport()
 						}
@@ -208,6 +216,7 @@ func (a *App) viewSecretDialog(c *myui.Context) {
 				Digits:    auth.Digits,
 				Period:    auth.Period,
 				Algorithm: algorithmOf(auth),
+				Metadata:  auth.Metadata,
 			}); err == nil {
 				display.Text(c, i18n.T("secret.qrTitle"), display.TextProps{
 					Type: display.TextSecondary,

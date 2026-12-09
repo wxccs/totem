@@ -60,6 +60,7 @@ func ExportText(auths []*vault.Authenticator) (string, error) {
 			Period:    auth.Period,
 			Algorithm: algorithm,
 			Counter:   auth.Counter,
+			Metadata:  auth.Metadata,
 		}
 		if auth.Icon.Kind == "preset" && auth.Icon.Value != "" && auth.Icon.Value != "default" {
 			params.Icon = auth.Icon.Value
@@ -120,6 +121,7 @@ func ImportText(reader io.Reader) ([]*vault.Authenticator, error) {
 			Algorithm: string(params.Algorithm),
 			Counter:   params.Counter,
 			Icon:      vault.Icon{Kind: "preset", Value: "default"},
+			Metadata:  params.Metadata,
 		}
 		if params.Icon != "" {
 			auth.Icon.Value = params.Icon

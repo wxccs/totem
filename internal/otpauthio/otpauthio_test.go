@@ -13,7 +13,8 @@ import (
 func sampleAuths() []*vault.Authenticator {
 	secretBytes := []byte("12345678901234567890")
 	return []*vault.Authenticator{
-		{Name: "Google Account", Issuer: "Google", Type: secret.TypeTOTP, Secret: secretBytes, Digits: 6, Period: 30, Algorithm: "SHA1"},
+		{Name: "Google Account", Issuer: "Google", Type: secret.TypeTOTP, Secret: secretBytes, Digits: 6, Period: 30, Algorithm: "SHA1",
+			Metadata: map[string]string{"color": "blue", "image": "https://example.com/logo.png"}},
 		{Name: "HOTP Account", Type: secret.TypeHOTP, Secret: secretBytes, Digits: 6, Period: 30, Algorithm: "SHA1", Counter: 9},
 		{
 			Name: "Battle.net Account", Issuer: "Battle.net", Type: secret.TypeBattleNet,
@@ -64,6 +65,9 @@ func TestTextRoundTrip(t *testing.T) {
 	if google.Digits != 6 || google.Period != 30 || google.Algorithm != "SHA1" {
 		t.Errorf("Google parameters = %+v", google)
 	}
+	if google.Metadata["color"] != "blue" || google.Metadata["image"] != "https://example.com/logo.png" {
+		t.Errorf("Google metadata = %+v", google.Metadata)
+	}
 
 	hotp := byName["HOTP Account"]
 	if hotp == nil || hotp.Type != secret.TypeHOTP || hotp.Counter != 9 {
@@ -86,6 +90,34 @@ func TestTextRoundTrip(t *testing.T) {
 		steam.Extras.Steam.DeviceID != "android:00112233-4455-6677-8899-aabbccddeeff" ||
 		string(steam.Extras.Steam.SteamData) != `{"revocation_code":"FAKE-REV-001"}` {
 		t.Errorf("Steam extras = %+v", steam.Extras.Steam)
+	}
+}
+
+func TestImportKeepsUnknownFieldsAsMetadata(t *testing.T) {
+	text := "otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP&color=blue&image=https%3A%2F%2Fexample.com%2Fa.png\n"
+
+	imported, err := ImportText(strings.NewReader(text))
+	if err != nil {
+		t.Fatalf("ImportText: %v", err)
+	}
+	if len(imported) != 1 {
+		t.Fatalf("imported %d entries, want 1", len(imported))
+	}
+	if imported[0].Metadata["color"] != "blue" || imported[0].Metadata["image"] != "https://example.com/a.png" {
+		t.Errorf("metadata = %+v", imported[0].Metadata)
+	}
+}
+
+func TestExportIncludesMetadataInURI(t *testing.T) {
+	exported, err := ExportText(sampleAuths())
+	if err != nil {
+		t.Fatalf("ExportText: %v", err)
+	}
+	if !strings.Contains(exported, "color=blue") {
+		t.Errorf("export lacks metadata parameter: %s", exported)
+	}
+	if !strings.Contains(exported, "image=https%3A%2F%2Fexample.com%2Flogo.png") {
+		t.Errorf("export lacks encoded metadata parameter: %s", exported)
 	}
 }
 

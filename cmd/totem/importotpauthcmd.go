@@ -56,15 +56,19 @@ func runImportOtpAuth(cmd *cobra.Command, opts *options, source string, zipForma
 		return err
 	}
 
-	added, renamed := vault.MergeAuthenticators(loaded, entries, now)
+	added, renamed, skipped := vault.MergeAuthenticators(loaded, entries, now)
 	if err := vault.SaveFile(vaultPath, loaded, vaultPassword, importArgonParams); err != nil {
 		return err
 	}
 
-	log.Info("otpauth import complete", "source", source, "added", added, "renamed", renamed)
+	log.Info("otpauth import complete",
+		"source", source, "added", added, "renamed", renamed, "skippedDuplicates", skipped)
 	writef(prompt.out, "Imported %d authenticator(s) into %s.\n", added, vaultPath)
 	if renamed > 0 {
 		writef(prompt.out, "Renamed %d conflicting name(s).\n", renamed)
+	}
+	if skipped > 0 {
+		writef(prompt.out, "Skipped %d duplicate(s).\n", skipped)
 	}
 	return nil
 }

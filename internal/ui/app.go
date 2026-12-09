@@ -103,6 +103,10 @@ type App struct {
 	dataFlow     dataFlowState
 	dataMenuOpen bool
 
+	otpAuthExportOpen  bool
+	otpAuthExportPath  string
+	otpAuthExportError string
+
 	steamDlg      steamDialogState
 	steamClient   *steam.Client
 	bgResults     chan func()
@@ -349,6 +353,7 @@ func (a *App) view(c *myui.Context) {
 	a.viewHotkeyDialog(c)
 	a.viewSteamDialog(c)
 	a.viewDataFlowDialog(c)
+	a.viewOtpAuthExportDialog(c)
 	a.viewAbout(c)
 }
 
@@ -504,6 +509,8 @@ func (a *App) viewBottomBar(c *myui.Context) {
 			}
 			if key := overlay.DropdownMenu(c, &a.dataMenuOpen, overlay.DropdownMenuProps{Items: []overlay.MenuItem{
 				{Key: "winauth", Label: i18n.T("data.importWinAuth"), Icon: lucide.Import()},
+				{Key: "import-otpauth", Label: i18n.T("data.importOtpAuth"), Icon: lucide.Download()},
+				{Key: "export-otpauth", Label: i18n.T("data.exportOtpAuth"), Icon: lucide.Upload()},
 				{Divider: true},
 				{Key: "export", Label: i18n.T("data.exportBackup"), Icon: lucide.Upload()},
 				{Key: "import", Label: i18n.T("data.importBackup"), Icon: lucide.Download()},
@@ -513,6 +520,10 @@ func (a *App) viewBottomBar(c *myui.Context) {
 				switch key {
 				case "winauth":
 					a.startWinAuthImport()
+				case "import-otpauth":
+					a.startOtpAuthImport()
+				case "export-otpauth":
+					a.startOtpAuthExport()
 				case "export":
 					a.startBackupExport()
 				case "import":
