@@ -337,4 +337,7 @@ the allow-list as the final gate.
   cross-compile, which needs no cgo. The first release is re-issued as
   v1.0.0 from the current `main` commit rather than introducing a
   separate 1.1.0 tag: no v1.0.0 release had been published, the tag was
-  re-signed and force-updated, and the v1.1.0 tag was removed.
+  re-signed and force-updated, and the v1.1.0 tag was removed. The publish
+  job now deletes an existing release for the same tag before recreating
+  it, so force-updating a released tag replaces the release and its
+  assets while keeping the tag.
