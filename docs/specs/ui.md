@@ -11,8 +11,8 @@ Translated from section 9 of the totem master prompt (decision date
   switch), authenticator list in the center (`ScrollArea`), bottom action
   bar (Add menu, import/export menu, and the About and Settings actions
   in the bottom-right corner). The search box is 70–220 DIP wide and the
-  minimum window width is 427 DIP. The window title includes the build
-  version.
+  minimum window width is 427 DIP; long localized labels ellipsize at
+  that width. The window title includes the build version.
 - Empty state: `Empty` + `GuideCard` guiding add/import.
 - Window close behavior follows settings: quit outright or stay in the
   tray (M4 takes over the tray).

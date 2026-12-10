@@ -461,7 +461,11 @@ the allow-list as the final gate.
   now renders every locale at the minimum width and at the client area
   inside the frame, checking the top-bar view switch and the
   bottom-right actions; the longest translations (the Indonesian
-  "Dikelompokkan" view switch in particular) set the real bound.
+  "Dikelompokkan" view switch in particular) set the real bound. Long
+  chrome labels are measured with the active system fonts and truncated
+  with an ellipsis, so the view switch and the import/export button
+  cannot overflow the window even when a translation or a platform's
+  fonts measure wider.
 - **2026-12-11 — Tray authenticator menu lists every entry (user
   decision).** The tray authenticator submenu previously truncated the
   list to 30 entries, so authenticators beyond that were unreachable,
