@@ -50,7 +50,16 @@ ciphertext: AES-256-GCM(key, nonce, plaintext=vault JSON, aad = magic||version||
 
 `os.UserConfigDir()/totem/settings.json`:
 
-`language, theme(auto|light|dark), trayEnabled, closeToTray, autostart, alwaysOnTop, defaultAction(notify|copy), timeSource, viewMode(flat|grouped), collapsedTypes([]string), window{x,y,w,h,maximized}, steam{pollMinutes, pollAction(notify|autoconfirm|silent)}, updateCheck{enabled, frequency}`
+`language, theme(auto|light|dark), trayEnabled, closeToTray, autostart, alwaysOnTop, defaultAction(notify|copy), timeSource, viewMode(flat|grouped), collapsedTypes([]string), window{machineId{x,y,w,h,maximized}}, steam{pollMinutes, pollAction(notify|autoconfirm|silent)}, updateCheck{enabled, frequency}`
 
-No secrets of any kind. Window geometry, viewMode and collapsedTypes
-support UI state restoration.
+No secrets of any kind. ViewMode and collapsedTypes support UI state
+restoration. Window geometry is machine-local: the `window` object holds
+one entry per machine, keyed by the operating system's unique machine id
+(macOS IOPlatformUUID, Windows MachineGuid, Linux machine-id; the
+sanitized host name when the system exposes none), so a settings file
+shared between machines keeps each machine's position, size and
+maximized flag. Older settings.json files with a flat `window` geometry
+are migrated as the program opens: the geometry is written as this
+machine's entry, and machines without their own entry use the default
+geometry. Saves merge the entries other machines wrote instead of
+overwriting them.

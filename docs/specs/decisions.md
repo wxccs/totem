@@ -380,3 +380,72 @@ the allow-list as the final gate.
   refuses to publish without it, and uses it as the release body instead
   of the generated commit list. v1.0.1 predates the gate and keeps its
   generated notes.
+- **2026-12-10 — Steam protocol refresh.** Live probing showed the
+  legacy `GET /mobileconf/conf` list endpoint now answers 404; Steam's
+  current clients use `GET /mobileconf/getlist` returning JSON
+  (`{success, needauth, message, conf[]}`), authenticate with the
+  access-token `steamLoginSecure` cookie instead of `GetWGToken`, send
+  `m=react` and the current Android user agent, and load details from
+  `/mobileconf/details/{id}`. The client now follows that model: the
+  session is checked by the access token's JWT `exp` claim and renewed
+  through `GenerateAccessTokenForApp`, confirmation requests carry the
+  mobile cookies, and mutations sign with `accept`/`reject` tags as
+  current SteamAuth clients do (the official web view passes the op
+  name, which Steam also accepts). Listing and a dummy mutation were
+  verified live; accepting a real pending confirmation still needs a
+  live confirmation to exercise. Enrollment was moved from the retired
+  `Logon`/`phoneajax`/`Logoff` endpoints to `IPhoneService`
+  (`SetAccountPhoneNumber`,
+  `IsAccountWaitingForEmailConfirmation`, `SendPhoneVerificationCode`,
+  `VerifyAccountPhoneWithCode`; a missing phone is reported by
+  `AddAuthenticator` status 2, as the current API has no phone-status
+  method) and current `ITwoFactorService` parameters (`sms_phone_id=1`,
+  `version=2`, `validate_sms_code=1`, `authenticator_time` in seconds,
+  statuses 2/29/88/89), with stub tests only: a live enrollment is
+  destructive and waits for the user's throwaway account. The Steamworks partner documentation covers the
+  public Web API but not these internal mobile services; the protocol
+  facts come from live probing, the MIT SteamAuth library, SteamKit,
+  and Steam's own mobile web client.
+- **2026-12-10 — Window title and language setting.** The window title
+  now includes the build version (`Totem 1.0.1`). Settings gain a
+  "follow system language" option, off by default (the saved default
+  stays `en`): when chosen, the catalog follows the operating system's
+  preferred languages (matched by primary language, Chinese to
+  Simplified Chinese) and MyGo follows them too; headless tests keep
+  English. Language options are shown with their endonyms (English,
+  简体中文, Deutsch, …), and the missing `steam.refresh` label was added
+  to every catalog.
+- **2026-12-10 — Per-machine window state.** Window geometry used to live
+  as one flat object in the shared settings.json, so a portable folder
+  shared through SynologyDrive made Windows and macOS overwrite each
+  other's position. Geometry now persists in the settings `window`
+  object keyed by the operating system's unique machine id
+  (IOPlatformUUID on macOS, MachineGuid on Windows, machine-id on Linux;
+  the sanitized host name only when the system exposes none) — not by
+  host name as the key and with no extra configuration file. On the
+  first run after upgrading, a flat legacy `window` object is migrated
+  under this machine's id and written as the program opens; a machine
+  without its own entry uses the default geometry. After that each
+  machine keeps its own size, position and maximized flag, and saves
+  merge the entries other machines wrote instead of rolling them back.
+- **2026-12-10 — Steam enrollment persistence (user decision).** In the
+  app's new Steam Guard creation flow, the secrets returned by
+  `AddAuthenticator` are written to the encrypted vault immediately as a
+  pending entry and promoted to a finished authenticator after
+  `FinalizeAddAuthenticator`, so a crash or a failed activation can never
+  lose the shared and identity secrets (the failure observed while
+  validating the protocol with a throwaway account). The login session
+  (steamid, access token, refresh token) is saved with the authenticator
+  as well, so trade confirmations work right after enrollment without a
+  second login.
+- **2026-12-10 — Steam Guard creation and otpauth link import.** The Add
+  button is now a menu: the existing wizard, "Add from otpauth link"
+  (parses one pasted otpauth URI through the same importer as text file
+  imports, so WinAuth Steam export lines work) and "Create Steam Guard
+  authenticator". The create flow is a single stepped modal backed by a
+  new interactive login session API (BeginLogin/SubmitCode/Poll); the
+  entry is written to the vault as `pending` with its secrets and login
+  session right after AddAuthenticator, promoted after
+  FinalizeAddAuthenticator, and can be resumed from the row if the app
+  closes mid-flow. Pending entries show a tag and no codes and are
+  skipped by the tray menu, hotkeys, auto-copy and exports.

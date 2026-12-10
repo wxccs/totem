@@ -73,8 +73,11 @@ never duplicate rules there — edit this file only.
 - Settings: spf13/viper over `settings.json` in the OS user-config dir.
   Secrets NEVER go into settings — secrets live only in the encrypted
   vault.
-- UI state (view mode, collapsed groups, window geometry) persists via
-  settings; ordering and authenticator data persist via the vault.
+- UI state (view mode, collapsed groups) persists via settings; window
+  geometry persists per machine in the settings `window` object, keyed by
+  the operating system's unique machine id, so a portable folder shared
+  between machines keeps each machine's geometry. Ordering and
+  authenticator data persist via the vault.
 - i18n: `go:embed` + `locales/<lang>.json`; `en` is the source of truth;
   missing keys fall back to `en`. No hardcoded UI strings in code.
 - Every exported symbol gets an English godoc comment.

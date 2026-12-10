@@ -27,3 +27,6 @@ __pycache__/
 
 # Generated Windows resources
 *.syso
+
+# Playwright MCP scratch space
+.playwright-mcp/
