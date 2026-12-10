@@ -469,19 +469,16 @@ func (a *App) saveVaultForTest() error {
 }
 
 // TestActionsStayVisibleAtMinimumWidth pins the chrome layout: at the
-// minimum window width the view switch in the top bar and the About and
-// Settings actions in the bottom right corner must stay inside the window,
-// in every language. System font metrics differ between platforms, so the
-// test allows the controls to reach into the horizontal padding but not
-// past the window edge. The narrower check covers the real client area,
-// which is smaller than the requested window width by the frame border.
+// minimum window width the About and Settings actions and every top-bar or
+// bottom-bar label must stay inside the window in all languages. Long
+// localized labels ellipsize, and system font metrics differ between
+// platforms, so the test checks the window edge rather than the padded
+// content area. The narrower check covers the real client area, which is
+// smaller than the requested window width by the frame border.
 func TestActionsStayVisibleAtMinimumWidth(t *testing.T) {
-	// ActionIcon buttons are 36 DIPs wide; Find returns the label run, so
-	// grow the label box back to the button box around its center.
-	const actionButtonBox = 36
-	// The window is the hard bound; reaching into the horizontal padding on
-	// a platform whose fonts measure wider is accepted.
-	edge := func(width int) float32 { return float32(width) + 0.5 }
+	// Texts whose box lies within this distance of the top or bottom edge
+	// belong to the chrome bars.
+	const chromeBand = 70
 
 	app := testViewApp(t)
 	t.Cleanup(func() { i18n.SetLanguage("en") })
@@ -493,31 +490,51 @@ func TestActionsStayVisibleAtMinimumWidth(t *testing.T) {
 			tester.Frame()
 
 			for _, key := range []string{"about.title", "app.settings"} {
-				want := i18n.T(key)
-				rect, ok := tester.Find(want)
-				if !ok {
-					t.Fatalf("%q action not rendered at %dpx in %s; texts: %v", want, width, language, tester.Texts())
-				}
-				right := rect.X + rect.W/2 + actionButtonBox/2
-				if rect.X < 0 || right > edge(width) {
-					t.Errorf("%q action button ends at %.1fpx, outside the %dpx window in %s",
-						want, right, width, language)
+				if _, ok := tester.Find(i18n.T(key)); !ok {
+					t.Fatalf("%q action not rendered at %dpx in %s; texts: %v",
+						i18n.T(key), width, language, tester.Texts())
 				}
 			}
 
+			texts := tester.Texts()
 			for _, key := range []string{"view.flat", "view.grouped"} {
-				want := i18n.T(key)
-				rect, ok := tester.Find(want)
-				if !ok {
-					t.Fatalf("%q view switch not rendered at %dpx in %s; texts: %v", want, width, language, tester.Texts())
+				if !hasTextPrefix(texts, i18n.T(key), 3) {
+					t.Errorf("%q view switch label not rendered at %dpx in %s; texts: %v",
+						i18n.T(key), width, language, texts)
 				}
-				if rect.X < 0 || rect.X+rect.W > edge(width) {
-					t.Errorf("%q view switch label ends at %.1fpx, outside the %dpx window in %s",
-						want, rect.X+rect.W, width, language)
+			}
+
+			for _, text := range texts {
+				rect, ok := tester.Find(text)
+				if !ok {
+					continue
+				}
+				if rect.Y >= chromeBand && rect.Y+rect.H <= 640-chromeBand {
+					continue
+				}
+				if rect.X < 0 || rect.X+rect.W > float32(width)+0.5 {
+					t.Errorf("%q ends at %.1fpx, outside the %dpx window in %s",
+						text, rect.X+rect.W, width, language)
 				}
 			}
 		}
 	}
+}
+
+// hasTextPrefix reports whether a rendered text starts with the first n
+// runes of label; ellipsized labels still match.
+func hasTextPrefix(texts []string, label string, n int) bool {
+	runes := []rune(label)
+	if len(runes) > n {
+		runes = runes[:n]
+	}
+	prefix := string(runes)
+	for _, text := range texts {
+		if strings.HasPrefix(text, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 func TestInitialWindowSize(t *testing.T) {

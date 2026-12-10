@@ -532,10 +532,17 @@ func (a *App) viewTopBar(c *myui.Context) {
 			}).MinWidth(searchBarWidth).MaxWidth(searchBarMaxWidth).Grow(1)
 			a.model.SetQuery(a.query)
 
+			contentWidth, _ := c.Size()
+			labelMax := (contentWidth*chromeViewSwitchMaxFraction - chromeViewSwitchOverhead) / 2
+			segmentedFont := myui.Font{Size: 12, Weight: 500}
+
 			myui.Spacer(c)
 
 			action.Segmented(c, &a.modeIndex,
-				[]string{i18n.T("view.flat"), i18n.T("view.grouped")},
+				[]string{
+					fitLabel(i18n.T("view.flat"), segmentedFont, labelMax),
+					fitLabel(i18n.T("view.grouped"), segmentedFont, labelMax),
+				},
 				action.SegmentedProps{Size: theme.Small})
 
 			mode := listrow.ViewFlat
@@ -585,7 +592,10 @@ func (a *App) viewBottomBar(c *myui.Context) {
 				{Key: "export", Label: i18n.T("data.exportBackup"), Icon: lucide.Upload()},
 				{Key: "import", Label: i18n.T("data.importBackup"), Icon: lucide.Download()},
 			}}, func(t myui.Element) {
-				action.StyleButton(c, t, i18n.T("data.menu"), action.ButtonProps{})
+				contentWidth, _ := c.Size()
+				labelMax := contentWidth*chromeDataButtonMaxFraction - chromeDataButtonChrome
+				action.StyleButton(c, t, fitLabel(i18n.T("data.menu"), myui.Font{Size: 13, Weight: 500}, labelMax),
+					action.ButtonProps{})
 			}); key != "" {
 				switch key {
 				case "winauth":

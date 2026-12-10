@@ -93,3 +93,32 @@ func stripSpaces(code string) string {
 func typeLabel(typ secret.Type) string {
 	return i18n.T("type." + string(typ))
 }
+
+// fitLabel shortens label so it measures at most maxWidth DIPs at font,
+// ending it with an ellipsis when it does not fit.
+func fitLabel(label string, font mui.Font, maxWidth float32) string {
+	if maxWidth <= 0 {
+		return "…"
+	}
+	if width, _ := mui.ShapeText(label, font, 0).Size(); width <= maxWidth {
+		return label
+	}
+	runes := []rune(label)
+	best := ""
+	// Binary search the longest prefix that still fits with the ellipsis.
+	low, high := 1, len(runes)-1
+	for low <= high {
+		mid := (low + high) / 2
+		candidate := string(runes[:mid]) + "…"
+		if width, _ := mui.ShapeText(candidate, font, 0).Size(); width <= maxWidth {
+			best = candidate
+			low = mid + 1
+		} else {
+			high = mid - 1
+		}
+	}
+	if best == "" {
+		return "…"
+	}
+	return best
+}

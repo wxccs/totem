@@ -20,6 +20,18 @@ const (
 	searchBarMaxWidth = 220
 	// chromePaddingX is the horizontal padding of the top and bottom bars.
 	chromePaddingX = 12
+	// chromeViewSwitchMaxFraction caps the view switch width; longer
+	// translations ellipsize instead of pushing the chrome past the
+	// window edge.
+	chromeViewSwitchMaxFraction = 0.40
+	// chromeViewSwitchOverhead is the horizontal room the segmented control
+	// spends on track and segment padding and the gap, in DIPs.
+	chromeViewSwitchOverhead = 50
+	// chromeDataButtonMaxFraction caps the import/export button width for
+	// the same reason.
+	chromeDataButtonMaxFraction = 0.46
+	// chromeDataButtonChrome is the button's horizontal padding, in DIPs.
+	chromeDataButtonChrome = 28
 )
 
 // initialWindowPosition returns the saved top-left corner, or nil to center
