@@ -449,3 +449,8 @@ the allow-list as the final gate.
   FinalizeAddAuthenticator, and can be resumed from the row if the app
   closes mid-flow. Pending entries show a tag and no codes and are
   skipped by the tray menu, hotkeys, auto-copy and exports.
+- **2026-12-10 — Canonical repository owner.** `wxccs` is the real
+  owner of the repository, not a placeholder; the README no longer
+  describes it as one and the canonical module path stays
+  `github.com/wxccs/totem`. The 2026-12-09 module-path entry is kept as
+  history and is superseded on this point.

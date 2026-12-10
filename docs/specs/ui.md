@@ -9,7 +9,8 @@ Translated from section 9 of the totem master prompt (decision date
   follows the system or manual switching); per-monitor DPI aware.
 - Layout: compact top area (title + search box + view switch + settings
   ActionIcon), authenticator list in the center (`ScrollArea`), bottom
-  action bar (Add button + empty-state guidance).
+  action bar (Add menu + empty-state guidance). The window title includes
+  the build version.
 - Empty state: `Empty` + `GuideCard` guiding add/import.
 - Window close behavior follows settings: quit outright or stay in the
   tray (M4 takes over the tray).
@@ -89,9 +90,27 @@ a custom PNG) → finish.
   `secret/digits/period/algorithm/counter/issuer/icon`; secret sanitizing
   follows the Base32 rules in `otp.md`.
 - The wizard embeds the compatibility copy (see `otp.md`).
-- steam/battlenet/trion templates **only accept imported existing data**
-  (see the platform/type-specific import section); they contain no server
-  registration flow.
+- The wizard's steam/battlenet/trion templates **only accept imported
+  existing data**. Steam Guard creation is a separate flow (section 4.1)
+  reached from the Add menu.
+
+## 4.1 Add menu, otpauth link and Steam Guard creation
+
+The Add button opens a dropdown:
+
+- **Add authenticator** — the wizard in section 4.
+- **Add from otpauth link** — a modal with one input; the pasted
+  `otpauth://` URI is parsed locally with the same importer as text file
+  imports (WinAuth Steam export lines included) and merged with duplicate
+  detection; a banner reports added/skipped counts.
+- **Create Steam Guard authenticator** — one modal with steps:
+  credentials → Steam Guard login code (email or device, as Steam asks)
+  → activation code (SMS or email, from `next_step`) → done. The entry is
+  written to the encrypted vault as `pending` together with its secrets
+  and login session as soon as Steam returns them, promoted to a normal
+  authenticator after activation, and resumable by clicking the pending
+  row. Pending rows show a "pending" tag and an activation hint instead of
+  codes and are skipped by the tray menu, hotkeys, auto-copy and exports.
 
 ## 5. Other dialogs
 

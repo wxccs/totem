@@ -20,15 +20,12 @@ The project is built test-first and milestones are tracked in
 | Output variants | Steam 5-character codes, Battle.net 8-digit codes, Trion 6-digit codes |
 | Secret container | Exact SecretData encoding compatible with existing WinAuth exports |
 | Storage | Password-protected vault (Argon2id + AES-256-GCM), per-authenticator locks, atomic writes |
-| WinAuth import | One-shot importer for password-protected `winauth.xml` exports |
-| Interface | Lobe MyGo components; search (Ctrl/Cmd + F) and per-type collapsible groups |
+| Import / export | WinAuth `winauth.xml` exports, otpauth text files, a pasted otpauth link, and encrypted zip exports (CLI) |
+| Interface | Lobe MyGo components; search (Ctrl/Cmd + F), per-type collapsible groups, version in the window title |
 | System integration | Tray, notifications, per-authenticator global hotkeys, autostart, single instance |
-| Steam | Steam Guard codes plus trade confirmation login, session keep-alive, accept/deny and polling |
-| Internationalization | 12 locales (en source of truth; zh-CN, es, hi, ar, fr, bn, pt, ru, ur, id, de) |
-
-## Screenshots
-
-_Placeholder: screenshots will be added when the UI milestone (M3) lands._
+| Steam | Steam Guard codes, in-app Steam Guard authenticator creation, trade confirmation login, session keep-alive, accept/deny and polling |
+| Settings | Per-machine window geometry, portable or user-config data files |
+| Internationalization | 12 locales (en source of truth; zh-CN, es, hi, ar, fr, bn, pt, ru, ur, id, de), optionally following the system language |
 
 ## Building
 
@@ -79,7 +76,9 @@ helps diagnose launches from Finder or Explorer.
 ## Releases
 
 Pushing a `vX.Y.Z` tag publishes a GitHub release built by
-[`.github/workflows/release.yml`](.github/workflows/release.yml):
+[`.github/workflows/release.yml`](.github/workflows/release.yml). Every tag
+must ship hand-written notes in `docs/releases/vX.Y.Z.md`, which become the
+release body; the workflow refuses to publish without them:
 
 | Asset | Contents |
 |---|---|
@@ -92,11 +91,11 @@ a terminal window; CLI subcommands produce no console output there. The
 macOS app is ad-hoc signed only: if Gatekeeper blocks the first launch,
 right-click `Totem.app` and choose Open.
 
-## Repository owner note
+## Repository
 
-The Go module path is `github.com/wxccs/totem`, where `wxccs` is a placeholder
-owner. Update `go.mod` and all import paths if the canonical repository owner
-changes.
+The canonical repository is `github.com/wxccs/totem`; the Go module path and
+all import paths use that owner. Releases are published from tags on this
+repository.
 
 ## WinAuth compatibility
 
