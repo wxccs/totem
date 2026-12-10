@@ -80,13 +80,14 @@ func (a *App) openSteamDialog(auth *vault.Authenticator) {
 	if session.OAuthToken != "" && session.SteamID != "" {
 		a.steamDlg.loggedIn = true
 		a.steamDlg.status = i18n.T("steam.connected")
+		client := a.steamClient
 		a.runSteamAsync(func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
-			if err := a.steamClient.RefreshSession(ctx); err != nil {
+			if err := client.RefreshSession(ctx); err != nil {
 				return
 			}
-			confirmations, err := a.steamClient.ListConfirmations(ctx)
+			confirmations, err := listSteamConfirmations(ctx, client)
 			if err != nil {
 				return
 			}
@@ -122,6 +123,24 @@ func (a *App) configureSteamClient(auth *vault.Authenticator) {
 	account.RefreshToken = session.RefreshToken
 
 	a.steamClient.SetAccount(account)
+}
+
+// listSteamConfirmations lists pending confirmations, renewing the
+// session when Steam no longer accepts the stored access token and
+// retrying once.
+func listSteamConfirmations(ctx context.Context, client *steam.Client) ([]steam.Confirmation, error) {
+	confirmations, err := client.ListConfirmations(ctx)
+	if err == nil {
+		return confirmations, nil
+	}
+	if errors.Is(err, steam.ErrNotLoggedIn) {
+		if renewErr := client.RenewSession(ctx); renewErr != nil {
+			return nil, err
+		}
+	} else if refreshErr := client.RefreshSession(ctx); refreshErr != nil {
+		return nil, err
+	}
+	return client.ListConfirmations(ctx)
 }
 
 // runSteamAsync starts background work that reports back on the main thread.
@@ -256,16 +275,12 @@ func (a *App) steamRefresh() {
 	if a.steamClient == nil {
 		return
 	}
+	client := a.steamClient
 	a.steamDlg.status = i18n.T("steam.refreshing")
 	a.runSteamAsync(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		confirmations, err := a.steamClient.ListConfirmations(ctx)
-		if err != nil {
-			if refreshErr := a.steamClient.RefreshSession(ctx); refreshErr == nil {
-				confirmations, err = a.steamClient.ListConfirmations(ctx)
-			}
-		}
+		confirmations, err := listSteamConfirmations(ctx, client)
 		a.bgResults <- func() {
 			if err != nil {
 				a.steamDlg.errorMsg = i18n.Errorf(err)
@@ -433,7 +448,7 @@ func (a *App) viewSteamConfirmations(c *myui.Context, dlg *steamDialogState) {
 			PaddingY(6).Children(func() {
 			myui.Column(c).Grow(1).Gap(2).Children(func() {
 				display.Text(c, confirmation.Title, display.TextProps{Strong: true, Rows: 1})
-				secondary := strings.TrimSpace(confirmation.Secondary)
+				secondary := strings.TrimSpace(confirmation.Secondary())
 				if secondary != "" {
 					display.Text(c, secondary, display.TextProps{
 						Type: display.TextSecondary, FontSize: 12, Rows: 1,
@@ -557,14 +572,7 @@ func (a *App) startSteamPoller(auth *vault.Authenticator) {
 		Action:   action,
 		Throttle: steam.DefaultThrottle,
 		List: func(ctx context.Context) ([]steam.Confirmation, error) {
-			confirmations, err := client.ListConfirmations(ctx)
-			if err != nil {
-				if refreshErr := client.RefreshSession(ctx); refreshErr != nil {
-					return nil, err
-				}
-				return client.ListConfirmations(ctx)
-			}
-			return confirmations, nil
+			return listSteamConfirmations(ctx, client)
 		},
 		Accept: func(ctx context.Context, confirmation steam.Confirmation) error {
 			return client.AcceptConfirmation(ctx, confirmation)

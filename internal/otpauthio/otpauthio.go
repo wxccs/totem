@@ -92,6 +92,60 @@ func ExportText(auths []*vault.Authenticator) (string, error) {
 	return builder.String(), nil
 }
 
+// FromURI parses one otpauth URI into an authenticator, for the "add from
+// otpauth link" flow.
+func FromURI(raw string) (*vault.Authenticator, error) {
+	params, err := otpauth.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return nil, err
+	}
+	return AuthenticatorFromParams(params), nil
+}
+
+// AuthenticatorFromParams builds an authenticator from parsed otpauth
+// parameters, recognizing the Steam and Battle.net extras.
+func AuthenticatorFromParams(params *otpauth.Params) *vault.Authenticator {
+	auth := &vault.Authenticator{
+		Name:      params.Label,
+		Issuer:    params.Issuer,
+		Secret:    params.Secret,
+		Digits:    params.Digits,
+		Period:    params.Period,
+		Algorithm: string(params.Algorithm),
+		Counter:   params.Counter,
+		Icon:      vault.Icon{Kind: "preset", Value: "default"},
+		Metadata:  params.Metadata,
+	}
+	if params.Icon != "" {
+		auth.Icon.Value = params.Icon
+	}
+
+	switch {
+	case params.DeviceID != "" || params.SteamData != "":
+		auth.Type = secret.TypeSteam
+		auth.Digits = 5
+		extras := &vault.SteamExtras{DeviceID: params.DeviceID}
+		if params.SteamData != "" {
+			extras.SteamData = json.RawMessage(params.SteamData)
+		}
+		auth.Extras.Steam = extras
+	case params.Serial != "":
+		auth.Type = secret.TypeBattleNet
+		auth.Digits = 8
+		auth.Extras.BattleNet = &vault.BattleNetExtras{Serial: params.Serial}
+	default:
+		auth.Type = params.Type
+	}
+
+	if auth.Digits == 0 {
+		auth.Digits = 6
+	}
+	if auth.Period == 0 {
+		auth.Period = 30
+	}
+	return auth
+}
+
 // ImportText parses otpauth URIs from a text export. Invalid lines fail the
 // import with their line number.
 func ImportText(reader io.Reader) ([]*vault.Authenticator, error) {
@@ -111,46 +165,7 @@ func ImportText(reader io.Reader) ([]*vault.Authenticator, error) {
 		if err != nil {
 			return nil, fmt.Errorf("otpauthio: line %d: %w", line, err)
 		}
-
-		auth := &vault.Authenticator{
-			Name:      params.Label,
-			Issuer:    params.Issuer,
-			Secret:    params.Secret,
-			Digits:    params.Digits,
-			Period:    params.Period,
-			Algorithm: string(params.Algorithm),
-			Counter:   params.Counter,
-			Icon:      vault.Icon{Kind: "preset", Value: "default"},
-			Metadata:  params.Metadata,
-		}
-		if params.Icon != "" {
-			auth.Icon.Value = params.Icon
-		}
-
-		switch {
-		case params.DeviceID != "" || params.SteamData != "":
-			auth.Type = secret.TypeSteam
-			auth.Digits = 5
-			extras := &vault.SteamExtras{DeviceID: params.DeviceID}
-			if params.SteamData != "" {
-				extras.SteamData = json.RawMessage(params.SteamData)
-			}
-			auth.Extras.Steam = extras
-		case params.Serial != "":
-			auth.Type = secret.TypeBattleNet
-			auth.Digits = 8
-			auth.Extras.BattleNet = &vault.BattleNetExtras{Serial: params.Serial}
-		default:
-			auth.Type = params.Type
-		}
-
-		if auth.Digits == 0 {
-			auth.Digits = 6
-		}
-		if auth.Period == 0 {
-			auth.Period = 30
-		}
-		imported = append(imported, auth)
+		imported = append(imported, AuthenticatorFromParams(params))
 	}
 	if err := scanner.Err(); err != nil {
 		return nil, fmt.Errorf("otpauthio: reading import: %w", err)

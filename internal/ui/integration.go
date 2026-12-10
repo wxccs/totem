@@ -120,6 +120,9 @@ func (a *App) trayAuthenticatorItems() []*mygo.MenuItem {
 
 	items := make([]*mygo.MenuItem, 0, len(ordered))
 	for _, auth := range ordered {
+		if auth.Pending {
+			continue
+		}
 		authCopy := auth
 		items = append(items, &mygo.MenuItem{
 			ID:    "auth-" + auth.ID,
@@ -128,6 +131,9 @@ func (a *App) trayAuthenticatorItems() []*mygo.MenuItem {
 				a.performDefaultAction(authCopy)
 			},
 		})
+	}
+	if len(items) == 0 {
+		return []*mygo.MenuItem{{Label: i18n.T("tray.noAuthenticators"), Disabled: true}}
 	}
 	return items
 }
@@ -177,7 +183,7 @@ func (a *App) applyHotkeys() {
 	}
 	a.hotkeys.UnregisterAll()
 	for _, auth := range a.vault.Authenticators {
-		if auth.Hotkey == nil || auth.Locked || len(auth.Secret) == 0 {
+		if auth.Hotkey == nil || auth.Locked || auth.Pending || len(auth.Secret) == 0 {
 			continue
 		}
 		accelerator, ok := hotkey.Accelerator(auth.Hotkey)

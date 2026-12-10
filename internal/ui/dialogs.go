@@ -39,9 +39,13 @@ func (a *App) viewSettings(c *myui.Context) {
 		myui.Column(c).Gap(12).Children(func() {
 			myui.Scroll(c).MaxHeight(400).Children(func() {
 				myui.Column(c).Gap(12).Children(func() {
-					languageOptions := make([]field.SelectOption, 0)
+					languageOptions := []field.SelectOption{
+						{Value: "system", Label: i18n.T("settings.language.system")},
+					}
 					for _, name := range i18n.Available() {
-						languageOptions = append(languageOptions, field.SelectOption{Value: name, Label: name})
+						languageOptions = append(languageOptions, field.SelectOption{
+							Value: name, Label: i18n.NativeName(name),
+						})
 					}
 					a.settingsField(c, i18n.T("settings.language"), func() {
 						field.Select(c, &draft.Language, field.SelectProps{Options: languageOptions})
@@ -151,7 +155,7 @@ func (a *App) applySettings() {
 		return
 	}
 	a.settings = a.settingsDraft
-	applyLanguage(a.settings.Language)
+	applyLanguage(a.resolvedLanguage())
 	if a.model != nil {
 		if a.settings.ViewMode == "grouped" {
 			a.modeIndex = 1

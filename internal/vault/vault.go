@@ -70,6 +70,10 @@ type Authenticator struct {
 	// interpret, so third-party fields survive import and export.
 	Metadata map[string]string `json:"metadata,omitempty"`
 	Locked   bool              `json:"locked"`
+	// Pending marks a Steam enrollment that has not completed activation
+	// yet. Its secrets are stored so a failed activation can be resumed,
+	// but it generates no codes and is skipped by automation.
+	Pending bool `json:"pending,omitempty"`
 	// LockedPayload carries the independently encrypted secret and extras
 	// while an authenticator is locked.
 	LockedPayload *LockedPayload `json:"lockedPayload,omitempty"`
@@ -107,6 +111,9 @@ type SteamExtras struct {
 	SteamData      json.RawMessage `json:"steamData,omitempty"`
 	SessionData    json.RawMessage `json:"sessionData,omitempty"`
 	ServerTimeDiff int64           `json:"serverTimeDiffMs,omitempty"`
+	// EnrollmentStep is the pending enrollment's ETwoFactorNextStep (2
+	// SMS code, 3 email code); 0 when no activation step is pending.
+	EnrollmentStep int `json:"enrollmentStep,omitempty"`
 }
 
 // TrionExtras holds the Trion serial and device identifier.

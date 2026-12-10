@@ -104,3 +104,34 @@ func TestRTLLanguagesHaveDirectionSupport(t *testing.T) {
 	}
 	SetLanguage("en")
 }
+
+func TestNativeName(t *testing.T) {
+	if got := NativeName("zh-CN"); got != "简体中文" {
+		t.Errorf("NativeName(zh-CN) = %q", got)
+	}
+	if got := NativeName("de"); got != "Deutsch" {
+		t.Errorf("NativeName(de) = %q", got)
+	}
+	if got := NativeName("xx"); got != "xx" {
+		t.Errorf("NativeName(xx) = %q", got)
+	}
+}
+
+func TestResolvePreferred(t *testing.T) {
+	cases := []struct {
+		tags []string
+		want string
+	}{
+		{[]string{"de-DE", "en-US"}, "de"},
+		{[]string{"zh-Hans-CN"}, "zh-CN"},
+		{[]string{"zh_CN.UTF-8"}, "zh-CN"},
+		{[]string{"xx-YY", "fr-FR"}, "fr"},
+		{[]string{"pt-BR"}, "pt"},
+		{nil, "en"},
+	}
+	for _, tc := range cases {
+		if got := ResolvePreferred(tc.tags); got != tc.want {
+			t.Errorf("ResolvePreferred(%v) = %q, want %q", tc.tags, got, tc.want)
+		}
+	}
+}

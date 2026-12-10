@@ -379,7 +379,7 @@ func exportOtpAuthFile(v *vault.Vault, path string) (exported, locked, unsupport
 	exportable := make([]*vault.Authenticator, 0, len(v.Authenticators))
 	for _, auth := range v.Authenticators {
 		switch {
-		case auth == nil || auth.Locked || len(auth.Secret) == 0:
+		case auth == nil || auth.Locked || auth.Pending || len(auth.Secret) == 0:
 			locked++
 		case auth.Type == secret.TypeTrion:
 			unsupported++

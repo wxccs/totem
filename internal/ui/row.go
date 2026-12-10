@@ -50,6 +50,9 @@ func (a *App) viewRowWithHandle(c *myui.Context, auth *vault.Authenticator, hand
 				if auth.Locked {
 					display.Tag(c, i18n.T("row.locked"), display.TagProps{Color: display.TagWarning})
 				}
+				if auth.Pending {
+					display.Tag(c, i18n.T("row.pending"), display.TagProps{Color: display.TagWarning})
+				}
 				if auth.Type == secret.TypeHOTP {
 					display.Tag(c, i18n.Format("row.hotpCounter", map[string]string{
 						"counter": strconv.FormatUint(auth.Counter, 10),
@@ -57,6 +60,12 @@ func (a *App) viewRowWithHandle(c *myui.Context, auth *vault.Authenticator, hand
 				}
 			})
 
+			if auth.Pending {
+				display.Text(c, i18n.T("row.pendingHint"), display.TextProps{
+					Type: display.TextSecondary, FontSize: 12,
+				}).SingleLine()
+				return
+			}
 			if a.model.CodeVisible(auth, a.now) {
 				if code, err := a.codeFor(auth, a.now); err == nil {
 					display.Text(c, formatCode(code), display.TextProps{
@@ -94,8 +103,16 @@ func (a *App) viewRowWithHandle(c *myui.Context, auth *vault.Authenticator, hand
 	}
 
 	if row.DoubleClicked() {
+		if auth.Pending {
+			a.openSteamEnrollResume(auth)
+			return
+		}
 		a.copyRowCode(c, auth, false)
 	} else if row.Clicked() {
+		if auth.Pending {
+			a.openSteamEnrollResume(auth)
+			return
+		}
 		a.showRowCode(auth)
 	}
 }
@@ -120,6 +137,13 @@ func (a *App) viewRowName(c *myui.Context, auth *vault.Authenticator) {
 
 // rowMenu builds the type-trimmed context menu.
 func (a *App) rowMenu(auth *vault.Authenticator) []overlay.MenuItem {
+	if auth.Pending {
+		return []overlay.MenuItem{
+			{Key: "complete", Label: i18n.T("row.completeEnrollment"), Icon: lucide.ShieldCheck()},
+			{Divider: true},
+			{Key: "delete", Label: i18n.T("row.delete"), Icon: lucide.Trash2(), Danger: true},
+		}
+	}
 	items := []overlay.MenuItem{
 		{Key: "show", Label: i18n.T("row.showCode"), Icon: lucide.Eye()},
 		{Key: "copy", Label: i18n.T("row.copyCode"), Icon: lucide.Copy()},
@@ -170,9 +194,19 @@ func (a *App) rowMenu(auth *vault.Authenticator) []overlay.MenuItem {
 // handleRowAction dispatches a row menu or hover action.
 func (a *App) handleRowAction(c *myui.Context, auth *vault.Authenticator, key string) {
 	switch key {
+	case "complete":
+		a.openSteamEnrollResume(auth)
 	case "show":
+		if auth.Pending {
+			a.openSteamEnrollResume(auth)
+			return
+		}
 		a.showRowCode(auth)
 	case "copy":
+		if auth.Pending {
+			a.openSteamEnrollResume(auth)
+			return
+		}
 		a.copyRowCode(c, auth, false)
 	case "edit":
 		a.openEditDialog(auth)

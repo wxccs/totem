@@ -105,12 +105,24 @@ type App struct {
 	infoOpen bool
 	infoAuth *vault.Authenticator
 
-	window  *mygo.Window
-	tray    trayIcon
-	hotkeys *platformhotkey.Manager
+	window      *mygo.Window
+	windowState settings.Window
+	tray        trayIcon
+	hotkeys     *platformhotkey.Manager
 
 	dataFlow     dataFlowState
 	dataMenuOpen bool
+	addMenuOpen  bool
+
+	otpLinkOpen  bool
+	otpLink      string
+	otpLinkError string
+
+	enroll steamEnrollState
+
+	// steamClientFactory lets tests replace the Steam client the
+	// enrollment flow talks to.
+	steamClientFactory func() *steam.Client
 
 	otpAuthExportOpen  bool
 	otpAuthExportPath  string
@@ -163,7 +175,9 @@ func Run(cfg Config) error {
 	if err != nil {
 		return err
 	}
-	applyLanguage(loaded.Language)
+	// The system languages are read once the app loop runs; "system" starts
+	// in English and switches in WhenReady.
+	applyLanguage(startupLanguage(loaded.Language))
 	applyThemeSource(loaded.Theme)
 
 	app := &App{
@@ -187,6 +201,10 @@ func Run(cfg Config) error {
 	}
 	app.startupOpen = true
 
+	// The window geometry is machine-local: settings.window holds one
+	// entry per machine, keyed by the operating system's machine id.
+	app.windowState = app.settings.Windows[settings.MachineID()]
+
 	if loaded.UpdateCheck.Enabled && cfg.Version != "" && cfg.Version != "dev" {
 		go app.checkUpdates(cfg.Version)
 	}
@@ -209,13 +227,14 @@ func Run(cfg Config) error {
 
 	registerUIFonts(logger)
 
-	width, height, maximized := initialWindowSize(app.settings)
-	position := initialWindowPosition(app.settings)
+	width, height, maximized := initialWindowSize(app.windowState)
+	position := initialWindowPosition(app.windowState)
 
 	mygo.App.WhenReady(func() {
+		applyLanguage(app.resolvedLanguage())
 		applyAppLocale(app.settings.Language)
 		window := mygo.NewWindow(mygo.WindowOptions{
-			Title:     "Totem",
+			Title:     windowTitle(app.version),
 			Width:     width,
 			Height:    height,
 			MinWidth:  minWindowWidth,
@@ -273,15 +292,49 @@ func (a *App) clock(window *mygo.Window) {
 	}
 }
 
+// windowTitle names the main window with the build version.
+func windowTitle(version string) string {
+	return "Totem " + version
+}
+
+// startupLanguage picks the translation catalog to load before the app
+// loop can read the system languages; "system" starts in English and
+// resolves in WhenReady.
+func startupLanguage(language string) string {
+	if language == "system" {
+		return "en"
+	}
+	return language
+}
+
+// resolvedLanguage maps the "system" setting to the catalog that matches
+// the operating system's preferred languages. It needs the running app
+// loop, so headless tests keep English.
+func (a *App) resolvedLanguage() string {
+	if a.settings.Language != "system" {
+		return a.settings.Language
+	}
+	if a.headless {
+		return i18n.ResolvePreferred(nil)
+	}
+	return i18n.ResolvePreferred(mygo.App.PreferredLanguages())
+}
+
 // applyLanguage switches the active translation catalog.
 func applyLanguage(language string) {
 	i18n.SetLanguage(language)
 }
 
 // applyAppLocale tells MyGo the interface language so it lays native UI out
-// in the language's direction (right to left for Arabic and Urdu). It must
-// run on the running app's main thread, never in headless tests.
+// in the language's direction (right to left for Arabic and Urdu), and
+// which language its own controls and menus use. "system" lets MyGo follow
+// the system languages. It must run on the running app's main thread, never
+// in headless tests.
 func applyAppLocale(language string) {
+	if language == "system" {
+		mygo.App.SetLocale("")
+		return
+	}
 	mygo.App.SetLocale(language)
 }
 
@@ -361,6 +414,8 @@ func (a *App) view(c *myui.Context) {
 	a.viewInfoDialog(c)
 	a.viewHotkeyDialog(c)
 	a.viewSteamDialog(c)
+	a.viewSteamEnroll(c)
+	a.viewOtpAuthLink(c)
 	a.viewDataFlowDialog(c)
 	a.viewOtpAuthExportDialog(c)
 	a.viewAbout(c)
@@ -516,8 +571,21 @@ func (a *App) viewBottomBar(c *myui.Context) {
 	myui.Row(c).PaddingX(16).PaddingY(12).Gap(8).AlignItems(myui.Center).
 		BorderColor(tk.Border).BorderStyle(myui.BorderSolid).BorderWidth(1, 0, 0, 0).
 		Children(func() {
-			if action.Button(c, i18n.T("app.add"), action.ButtonProps{Variant: action.Primary}).Clicked() {
-				a.openWizard()
+			if key := overlay.DropdownMenu(c, &a.addMenuOpen, overlay.DropdownMenuProps{Items: []overlay.MenuItem{
+				{Key: "wizard", Label: i18n.T("add.menu.wizard"), Icon: lucide.Plus()},
+				{Key: "otpauth-link", Label: i18n.T("add.menu.otpAuthLink"), Icon: lucide.Link()},
+				{Key: "steam", Label: i18n.T("add.menu.steam"), Icon: lucide.Gamepad2()},
+			}}, func(t myui.Element) {
+				action.StyleButton(c, t, i18n.T("app.add"), action.ButtonProps{Variant: action.Primary})
+			}); key != "" {
+				switch key {
+				case "wizard":
+					a.openWizard()
+				case "otpauth-link":
+					a.openOtpAuthLink()
+				case "steam":
+					a.openSteamEnrollment()
+				}
 			}
 			if key := overlay.DropdownMenu(c, &a.dataMenuOpen, overlay.DropdownMenuProps{Items: []overlay.MenuItem{
 				{Key: "winauth", Label: i18n.T("data.importWinAuth"), Icon: lucide.Import()},
@@ -657,9 +725,15 @@ func (a *App) persistCollapsed() {
 	a.saveSettings()
 }
 
-// saveSettings writes settings.json.
+// saveSettings writes settings.json. This machine's window entry is
+// overlaid on the entries other machines saved, so concurrent saves from a
+// shared portable folder do not roll each other back.
 func (a *App) saveSettings() {
-	if err := settings.Save(a.settingsPath, &a.settings); err != nil {
+	machine := settings.MachineID()
+	a.settings.Windows[machine] = a.windowState
+	persisted := a.settings
+	persisted.Windows = settings.MergeWindowStates(a.settingsPath, a.settings.Windows, machine)
+	if err := settings.Save(a.settingsPath, &persisted); err != nil {
 		a.errorBanner = i18n.Errorf(err)
 	}
 }
@@ -731,7 +805,7 @@ func (a *App) tick() {
 	a.steamPollTick()
 
 	for _, auth := range a.vault.Authenticators {
-		if auth.Locked || !auth.AutoRefresh || !auth.CopyOnCode || auth.Type != secret.TypeTOTP {
+		if auth.Locked || auth.Pending || !auth.AutoRefresh || !auth.CopyOnCode || auth.Type != secret.TypeTOTP {
 			continue
 		}
 		code, err := a.codeFor(auth, a.now)

@@ -22,29 +22,29 @@ const (
 // initialWindowPosition returns the saved top-left corner, or nil to center
 // the window. A saved (0,0) counts as unset, matching the framework's own
 // centering rule.
-func initialWindowPosition(s settings.Settings) *mygo.Point {
-	if s.Window.X == 0 && s.Window.Y == 0 {
+func initialWindowPosition(state settings.Window) *mygo.Point {
+	if state.X == 0 && state.Y == 0 {
 		return nil
 	}
-	return &mygo.Point{X: s.Window.X, Y: s.Window.Y}
+	return &mygo.Point{X: state.X, Y: state.Y}
 }
 
-// initialWindowSize derives the startup geometry from the saved settings.
+// initialWindowSize derives the startup geometry from the saved state.
 // A first launch opens at the minimum width; a saved size is restored when
 // it is at least the minimum.
-func initialWindowSize(s settings.Settings) (width, height int, maximized bool) {
-	width, height, maximized = minWindowWidth, defaultWindowHeight, s.Window.Maximized
-	if s.Window.W >= minWindowWidth {
-		width = s.Window.W
+func initialWindowSize(state settings.Window) (width, height int, maximized bool) {
+	width, height, maximized = minWindowWidth, defaultWindowHeight, state.Maximized
+	if state.W >= minWindowWidth {
+		width = state.W
 	}
-	if s.Window.H >= minWindowHeight {
-		height = s.Window.H
+	if state.H >= minWindowHeight {
+		height = state.H
 	}
 	return width, height, maximized
 }
 
 // trackWindowSize keeps the in-memory geometry current while the window is
-// resized; the settings file is written on close and on quit.
+// resized; the machine's window state file is written on close and on quit.
 func (a *App) trackWindowSize(window *mygo.Window) {
 	window.OnResize(func() {
 		if a.headless || window.IsMaximized() {
@@ -52,7 +52,7 @@ func (a *App) trackWindowSize(window *mygo.Window) {
 		}
 		width, height := window.Size()
 		x, y := window.Position()
-		updateWindowState(&a.settings.Window, x, y, width, height, false)
+		updateWindowState(&a.windowState, x, y, width, height, false)
 	})
 	window.OnMove(func() {
 		if a.headless || window.IsMaximized() {
@@ -60,19 +60,20 @@ func (a *App) trackWindowSize(window *mygo.Window) {
 		}
 		x, y := window.Position()
 		if x != 0 || y != 0 {
-			a.settings.Window.X, a.settings.Window.Y = x, y
+			a.windowState.X, a.windowState.Y = x, y
 		}
 	})
 }
 
-// persistWindowSize stores the window geometry in the settings file.
+// persistWindowSize stores the geometry in this machine's entry in
+// settings.window.
 func (a *App) persistWindowSize(window *mygo.Window) {
 	if a.headless || window == nil {
 		return
 	}
 	width, height := window.Size()
 	x, y := window.Position()
-	updateWindowState(&a.settings.Window, x, y, width, height, window.IsMaximized())
+	updateWindowState(&a.windowState, x, y, width, height, window.IsMaximized())
 	a.saveSettings()
 }
 

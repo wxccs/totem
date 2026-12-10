@@ -3,6 +3,7 @@ package otpauthio
 import (
 	"bytes"
 	"encoding/json"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -173,5 +174,34 @@ func TestZipRoundTrip(t *testing.T) {
 
 	if _, err := ImportZip(bytes.NewReader(buffer.Bytes()), int64(buffer.Len()), "wrong-password"); err == nil {
 		t.Error("wrong zip password unexpectedly opened the archive")
+	}
+}
+
+func TestFromURIImportsSteamLink(t *testing.T) {
+	steamData := `{"account_name":"dw_cs147","identity_secret":"AAECAwQFBgcICQoLDA0ODxAREhM="}`
+	uri := "otpauth://totp/Steam:dw_cs147?secret=JBSWY3DPEHPK3PXP&digits=5&issuer=Steam" +
+		"&deviceid=android%3A00112233-4455-6677-8899-aabbccddeeff&data=" +
+		url.QueryEscape(steamData)
+
+	auth, err := FromURI(uri)
+	if err != nil {
+		t.Fatalf("FromURI: %v", err)
+	}
+	if auth.Type != secret.TypeSteam || auth.Digits != 5 {
+		t.Errorf("type/digits = %q/%d", auth.Type, auth.Digits)
+	}
+	if auth.Extras.Steam == nil ||
+		auth.Extras.Steam.DeviceID != "android:00112233-4455-6677-8899-aabbccddeeff" {
+		t.Errorf("steam extras = %+v", auth.Extras.Steam)
+	}
+	if !strings.Contains(string(auth.Extras.Steam.SteamData), "identity_secret") {
+		t.Errorf("identity secret missing from steam data")
+	}
+
+	if _, err := FromURI("not a link"); err == nil {
+		t.Error("invalid link unexpectedly parsed")
+	}
+	if _, err := FromURI("otpauth://totp/x"); err == nil {
+		t.Error("link without a secret unexpectedly parsed")
 	}
 }

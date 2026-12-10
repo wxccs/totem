@@ -497,19 +497,17 @@ func TestTopBarActionsStayVisibleAtMinimumWidth(t *testing.T) {
 }
 
 func TestInitialWindowSize(t *testing.T) {
-	empty := settings.Default()
+	empty := settings.Window{}
 	if width, height, maximized := initialWindowSize(empty); width != minWindowWidth || height != defaultWindowHeight || maximized {
 		t.Errorf("first launch = %dx%d max=%v", width, height, maximized)
 	}
 
-	saved := settings.Default()
-	saved.Window = settings.Window{W: 820, H: 700, Maximized: true}
+	saved := settings.Window{W: 820, H: 700, Maximized: true}
 	if width, height, maximized := initialWindowSize(saved); width != 820 || height != 700 || !maximized {
 		t.Errorf("saved size = %dx%d max=%v", width, height, maximized)
 	}
 
-	tiny := settings.Default()
-	tiny.Window = settings.Window{W: 200, H: 100}
+	tiny := settings.Window{W: 200, H: 100}
 	if width, height, _ := initialWindowSize(tiny); width != minWindowWidth || height != defaultWindowHeight {
 		t.Errorf("tiny saved size = %dx%d, want the minimum", width, height)
 	}
@@ -534,13 +532,12 @@ func TestUpdateWindowState(t *testing.T) {
 }
 
 func TestInitialWindowPosition(t *testing.T) {
-	empty := settings.Default()
+	empty := settings.Window{}
 	if point := initialWindowPosition(empty); point != nil {
 		t.Errorf("first launch position = %+v, want centered", point)
 	}
 
-	saved := settings.Default()
-	saved.Window = settings.Window{X: 240, Y: 120}
+	saved := settings.Window{X: 240, Y: 120}
 	point := initialWindowPosition(saved)
 	if point == nil || point.X != 240 || point.Y != 120 {
 		t.Errorf("saved position = %+v", point)
@@ -570,5 +567,90 @@ func TestAboutDialogShowsBuildInfo(t *testing.T) {
 		if !tester.HasText(want) {
 			t.Errorf("about dialog missing %q; texts: %v", want, tester.Texts())
 		}
+	}
+}
+
+func TestSettingsLanguageOptionsUseNativeNames(t *testing.T) {
+	i18n.SetLanguage("en")
+	t.Cleanup(func() { i18n.SetLanguage("en") })
+
+	app := testViewApp(t)
+	app.openSettings()
+
+	tester := myui.NewTester(app.view, 960, 720)
+	tester.Frame()
+	tester.Advance(600 * time.Millisecond)
+	tester.Frame()
+
+	if !tester.HasText("English") {
+		t.Fatalf("default language label missing; texts: %v", tester.Texts())
+	}
+	if err := tester.Click("English"); err != nil {
+		t.Fatalf("opening the language select: %v", err)
+	}
+	tester.Frame()
+
+	for _, label := range []string{"Follow system language", "简体中文", "Deutsch", "Français"} {
+		if !tester.HasText(label) {
+			t.Errorf("language option %q missing; texts: %v", label, tester.Texts())
+		}
+	}
+}
+
+func TestSettingsSystemLanguageIsStoredNotFollowedByDefault(t *testing.T) {
+	i18n.SetLanguage("en")
+	t.Cleanup(func() { i18n.SetLanguage("en") })
+
+	app := testViewApp(t)
+	if app.settings.Language != "en" {
+		t.Fatalf("default language = %q, want en (not following the system)", app.settings.Language)
+	}
+
+	app.openSettings()
+	app.settingsDraft.Language = "system"
+	app.applySettings()
+
+	if app.settings.Language != "system" {
+		t.Errorf("saved language = %q, want system", app.settings.Language)
+	}
+	// Headless tests cannot read the system languages and stay in English.
+	if got := i18n.Language(); got != "en" {
+		t.Errorf("active catalog = %q, want en", got)
+	}
+}
+
+func TestWindowTitleIncludesVersion(t *testing.T) {
+	if got := windowTitle("1.0.2"); got != "Totem 1.0.2" {
+		t.Errorf("windowTitle = %q, want %q", got, "Totem 1.0.2")
+	}
+}
+
+func TestSaveSettingsPersistsMachineWindowEntry(t *testing.T) {
+	app := testViewApp(t)
+
+	// Seed the file with another machine's geometry.
+	stored := settings.Default()
+	stored.Windows = map[string]settings.Window{
+		"other-machine": {X: 1, Y: 2, W: 800, H: 600},
+	}
+	if err := settings.Save(app.settingsPath, &stored); err != nil {
+		t.Fatalf("seeding settings: %v", err)
+	}
+
+	app.settings.Windows = map[string]settings.Window{}
+	app.windowState = settings.Window{X: 100, Y: 200, W: 820, H: 680}
+	app.saveSettings()
+
+	loaded, err := settings.Load(app.settingsPath)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if loaded.Windows[settings.MachineID()] != app.windowState {
+		t.Errorf("this machine's entry = %+v, want %+v",
+			loaded.Windows[settings.MachineID()], app.windowState)
+	}
+	if loaded.Windows["other-machine"] != stored.Windows["other-machine"] {
+		t.Errorf("other machine's entry = %+v, want %+v",
+			loaded.Windows["other-machine"], stored.Windows["other-machine"])
 	}
 }

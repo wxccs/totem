@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -35,7 +36,10 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	original.ViewMode = "grouped"
 	original.CollapsedTypes = []string{"steam", "hotp"}
 	original.Proxy = ProxySettings{Mode: "manual", URL: "http://127.0.0.1:8080"}
-	original.Window = Window{X: 10, Y: 20, W: 900, H: 700, Maximized: true}
+	original.Windows = map[string]Window{
+		"machine-a": {X: 10, Y: 20, W: 900, H: 700, Maximized: true},
+		"machine-b": {X: 30, Y: 40, W: 820, H: 640},
+	}
 	original.Steam = SteamSettings{PollMinutes: 3, PollAction: "autoconfirm"}
 	original.UpdateCheck = UpdateCheck{Enabled: false, Frequency: "weekly"}
 
@@ -73,11 +77,68 @@ func TestLoadPartiallyPopulatedFile(t *testing.T) {
 	if loaded.Theme != "dark" {
 		t.Errorf("theme = %q, want dark", loaded.Theme)
 	}
-	if loaded.Window.W != 800 || loaded.Window.H != 600 {
-		t.Errorf("window = %+v", loaded.Window)
+	machine := MachineID()
+	if state := loaded.Windows[machine]; state.X != 1 || state.Y != 2 || state.W != 800 || state.H != 600 {
+		t.Errorf("legacy window not migrated for %q: %+v", machine, state)
 	}
 	if loaded.Steam.PollMinutes != defaults.Steam.PollMinutes {
 		t.Errorf("poll minutes = %d, want %d", loaded.Steam.PollMinutes, defaults.Steam.PollMinutes)
+	}
+
+	// Opening the program writes the migration for this machine.
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("reading the migrated settings: %v", err)
+	}
+	var stored struct {
+		Windows map[string]Window `json:"window"`
+	}
+	if err := json.Unmarshal(data, &stored); err != nil {
+		t.Fatalf("decoding the migrated settings: %v", err)
+	}
+	if _, ok := stored.Windows[machine]; !ok {
+		t.Errorf("migrated entry for %q not written", machine)
+	}
+	if len(stored.Windows) != 1 {
+		t.Errorf("window entries = %v, want only this machine's", stored.Windows)
+	}
+}
+
+func TestLoadWithoutMachineEntryUsesDefaults(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	// Another machine's entry only: this machine has no entry and uses the
+	// default geometry.
+	content := []byte(`{"window":{
+  "other-machine-1234":{"x":1,"y":2,"w":800,"h":600,"maximized":true}
+}}`)
+	if err := os.WriteFile(path, content, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	loaded, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	machine := MachineID()
+	if state, ok := loaded.Windows[machine]; ok {
+		t.Errorf("machine %q unexpectedly has geometry %+v", machine, state)
+	}
+	if loaded.Windows["other-machine-1234"] != (Window{X: 1, Y: 2, W: 800, H: 600, Maximized: true}) {
+		t.Errorf("other machine's entry = %+v", loaded.Windows["other-machine-1234"])
+	}
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("reading the settings: %v", err)
+	}
+	var stored struct {
+		Windows map[string]Window `json:"window"`
+	}
+	if err := json.Unmarshal(data, &stored); err != nil {
+		t.Fatalf("decoding the settings: %v", err)
+	}
+	if _, ok := stored.Windows[machine]; ok {
+		t.Errorf("a default entry was written for %q", machine)
 	}
 }
 
@@ -364,5 +425,68 @@ func TestProxySettingsRoundTripAndDefaults(t *testing.T) {
 	}
 	if loaded.Proxy != original.Proxy {
 		t.Errorf("proxy round trip = %+v, want %+v", loaded.Proxy, original.Proxy)
+	}
+}
+
+func TestNormalizeMachineID(t *testing.T) {
+	if got := normalizeMachineID("{ABC-123_Def}"); got != "abc-123_def" {
+		t.Errorf("normalizeMachineID = %q", got)
+	}
+	if got := normalizeMachineID("  "); got != "" {
+		t.Errorf("empty machine id = %q", got)
+	}
+	if got := normalizeMachineID("Daniel's MacBook: Pro"); got != "danielsmacbookpro" {
+		t.Errorf("host fallback = %q", got)
+	}
+}
+
+func TestMachineIDIsStableAndKeySafe(t *testing.T) {
+	id := MachineID()
+	if id == "" || (id == "unknown" && platformMachineIDAvailable()) {
+		t.Fatalf("MachineID = %q", id)
+	}
+	if id != MachineID() {
+		t.Errorf("MachineID changed between calls")
+	}
+	if normalized := normalizeMachineID(id); normalized != id {
+		t.Errorf("MachineID %q is not normalized (%q)", id, normalized)
+	}
+}
+
+// platformMachineIDAvailable reports whether this platform exposes a
+// machine id, so the test only requires a specific id when one exists.
+func platformMachineIDAvailable() bool {
+	_, err := platformMachineID()
+	return err == nil
+}
+
+func TestMergeWindowStatesKeepsOtherMachines(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+
+	stored := Default()
+	stored.Windows = map[string]Window{
+		"machine-a": {X: 1, Y: 2, W: 800, H: 600},
+		"machine-b": {X: 3, Y: 4, W: 900, H: 700},
+	}
+	if err := Save(path, &stored); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+
+	local := map[string]Window{"machine-b": {X: 30, Y: 40, W: 920, H: 720}}
+	merged := MergeWindowStates(path, local, "machine-b")
+	if merged["machine-a"] != stored.Windows["machine-a"] {
+		t.Errorf("machine-a = %+v, want the value from the file", merged["machine-a"])
+	}
+	if merged["machine-b"] != local["machine-b"] {
+		t.Errorf("machine-b = %+v, want this machine's value", merged["machine-b"])
+	}
+	if len(merged) != 2 {
+		t.Errorf("merged entries = %v", merged)
+	}
+
+	// Without a readable file the local entries are all that is known.
+	merged = MergeWindowStates(filepath.Join(t.TempDir(), "missing.json"), local, "machine-b")
+	if merged["machine-b"] != local["machine-b"] {
+		t.Errorf("local fallback = %+v", merged)
 	}
 }

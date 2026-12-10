@@ -9,8 +9,10 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 
+	"github.com/go-viper/mapstructure/v2"
 	"github.com/spf13/viper"
 
 	"github.com/wxccs/totem/internal/platform/apppath"
@@ -29,9 +31,11 @@ type Settings struct {
 	ViewMode       string        `json:"viewMode" mapstructure:"viewMode"`
 	CollapsedTypes []string      `json:"collapsedTypes" mapstructure:"collapsedTypes"`
 	Proxy          ProxySettings `json:"proxy" mapstructure:"proxy"`
-	Window         Window        `json:"window" mapstructure:"window"`
-	Steam          SteamSettings `json:"steam" mapstructure:"steam"`
-	UpdateCheck    UpdateCheck   `json:"updateCheck" mapstructure:"updateCheck"`
+	// Windows holds one window geometry per machine, keyed by MachineID,
+	// so a settings file shared between machines keeps them apart.
+	Windows     map[string]Window `json:"window" mapstructure:"window"`
+	Steam       SteamSettings     `json:"steam" mapstructure:"steam"`
+	UpdateCheck UpdateCheck       `json:"updateCheck" mapstructure:"updateCheck"`
 }
 
 // Window stores the main-window geometry.
@@ -86,7 +90,7 @@ func Default() Settings {
 		ViewMode:       "flat",
 		CollapsedTypes: []string{},
 		Proxy:          ProxySettings{Mode: "system"},
-		Window:         Window{},
+		Windows:        map[string]Window{},
 		Steam:          SteamSettings{PollMinutes: 5, PollAction: "notify"},
 		UpdateCheck:    UpdateCheck{Enabled: true, Frequency: "daily"},
 	}
@@ -220,12 +224,63 @@ func Load(path string) (*Settings, error) {
 		return nil, fmt.Errorf("settings: reading %s: %w", path, err)
 	}
 
-	if err := v.Unmarshal(&current); err != nil {
+	legacyFlat := hasLegacyWindowShape(v.Get("window"))
+	if err := v.Unmarshal(&current, viper.DecodeHook(mapstructure.ComposeDecodeHookFunc(
+		mapstructure.StringToTimeDurationHookFunc(),
+		mapstructure.StringToSliceHookFunc(","),
+		windowStatesDecodeHook,
+	))); err != nil {
 		return nil, fmt.Errorf("settings: decoding %s: %w", path, err)
 	}
 	normalize(&current)
+	// Migrate when the program opens: a flat geometry becomes this
+	// machine's entry and is written back. Writing fails on a read-only
+	// folder, which still keeps the in-memory migration.
+	if legacyFlat {
+		_ = Save(path, &current)
+	}
 	return &current, nil
 }
+
+// windowStatesDecodeHook accepts the flat window geometry older versions
+// stored in settings.json and wraps it under this machine's id. Machines
+// without their own entry after the migration use the default geometry.
+func windowStatesDecodeHook(from, to reflect.Value) (any, error) {
+	if to.Type() != windowStatesType || from.Kind() != reflect.Map {
+		return from.Interface(), nil
+	}
+	raw, legacy := legacyWindowShape(from.Interface())
+	if !legacy {
+		return from.Interface(), nil
+	}
+	return map[string]any{MachineID(): raw}, nil
+}
+
+// hasLegacyWindowShape reports whether raw is the flat geometry older
+// versions stored, rather than the machine-keyed object.
+func hasLegacyWindowShape(raw any) bool {
+	_, legacy := legacyWindowShape(raw)
+	return legacy
+}
+
+// legacyWindowShape returns the flat geometry in raw, if that is its shape.
+func legacyWindowShape(raw any) (map[string]any, bool) {
+	shaped, ok := raw.(map[string]any)
+	if !ok || shaped == nil {
+		return nil, false
+	}
+	value, found := shaped["x"]
+	if !found {
+		return nil, false
+	}
+	if _, nested := value.(map[string]any); nested {
+		return nil, false
+	}
+	return shaped, true
+}
+
+// windowStatesType is the type of Settings.Windows.
+var windowStatesType = reflect.TypeFor[map[string]Window]()
 
 // Save writes settings as indented JSON with 0600 permissions.
 func Save(path string, s *Settings) error {
@@ -249,6 +304,40 @@ func Save(path string, s *Settings) error {
 	return nil
 }
 
+// MergeWindowStates overlays this machine's in-memory geometry on the
+// entries other machines saved in settingsPath, so saving one machine's
+// window does not roll back another's.
+func MergeWindowStates(settingsPath string, local map[string]Window, machineID string) map[string]Window {
+	merged, ok := readWindowStates(settingsPath)
+	if !ok {
+		merged = make(map[string]Window, len(local))
+		for key, state := range local {
+			merged[key] = state
+		}
+	}
+	if state, ok := local[machineID]; ok {
+		merged[machineID] = state
+	}
+	return merged
+}
+
+// readWindowStates reads the machine window entries currently stored in
+// settingsPath; ok is false when the file is missing, unreadable or still
+// holds the legacy flat window geometry.
+func readWindowStates(settingsPath string) (map[string]Window, bool) {
+	data, err := os.ReadFile(settingsPath)
+	if err != nil {
+		return nil, false
+	}
+	var stored struct {
+		Windows map[string]Window `json:"window"`
+	}
+	if err := json.Unmarshal(data, &stored); err != nil || stored.Windows == nil {
+		return nil, false
+	}
+	return stored.Windows, true
+}
+
 // normalize replaces unknown enum values and out-of-range numbers with
 // defaults.
 func normalize(s *Settings) {
@@ -269,6 +358,9 @@ func normalize(s *Settings) {
 	}
 	if s.CollapsedTypes == nil {
 		s.CollapsedTypes = []string{}
+	}
+	if s.Windows == nil {
+		s.Windows = map[string]Window{}
 	}
 	if !oneOf(s.Proxy.Mode, "system", "none", "manual") {
 		s.Proxy.Mode = "system"

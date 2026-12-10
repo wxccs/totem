@@ -83,6 +83,61 @@ func Available() []string {
 	return names
 }
 
+// nativeNames lists each catalog's language name in that language.
+var nativeNames = map[string]string{
+	"ar":    "العربية",
+	"bn":    "বাংলা",
+	"de":    "Deutsch",
+	"en":    "English",
+	"es":    "Español",
+	"fr":    "Français",
+	"hi":    "हिन्दी",
+	"id":    "Bahasa Indonesia",
+	"pt":    "Português",
+	"ru":    "Русский",
+	"ur":    "اردو",
+	"zh-CN": "简体中文",
+}
+
+// NativeName returns the name of a catalog's language in that language.
+// Unknown names are returned unchanged.
+func NativeName(language string) string {
+	if name, ok := nativeNames[language]; ok {
+		return name
+	}
+	return language
+}
+
+// ResolvePreferred returns the catalog that best matches the first
+// preferred BCP 47 tag, matching by primary language, or English when none
+// matches.
+func ResolvePreferred(tags []string) string {
+	for _, tag := range tags {
+		if name := matchTag(tag); name != "" {
+			return name
+		}
+	}
+	return baselineLanguage
+}
+
+// matchTag maps a BCP 47 or POSIX locale to an embedded catalog by its
+// primary language; the only Chinese catalog is Simplified Chinese.
+func matchTag(tag string) string {
+	tag = strings.ToLower(strings.TrimSpace(tag))
+	if index := strings.IndexAny(tag, "-_.@"); index >= 0 {
+		tag = tag[:index]
+	}
+	if tag == "" {
+		return ""
+	}
+	for _, name := range Available() {
+		if strings.EqualFold(name, tag) || (tag == "zh" && name == "zh-CN") {
+			return name
+		}
+	}
+	return ""
+}
+
 // T resolves a key in the active catalog, then in English, then returns the
 // key itself.
 func T(key string) string {
