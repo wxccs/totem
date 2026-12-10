@@ -87,3 +87,10 @@ never duplicate rules there — edit this file only.
 4. `gofmt` clean; no TODOs without an issue reference
 5. The commit is GPG-signed: `git verify-commit HEAD` succeeds
 6. Milestone acceptance criteria in `docs/specs/milestones.md` still hold
+7. **Release gate** — a release (tag push) carries hand-written release
+   notes in `docs/releases/<tag>.md`, committed before the tag is
+   created: English, covering the summary, user-visible changes,
+   security impact, upgrade notes and known issues. The release
+   workflow refuses to publish a tag whose notes file is missing and
+   uses the file as the release body; generated commit lists are never
+   the only notes.

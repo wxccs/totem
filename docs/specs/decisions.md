@@ -373,3 +373,10 @@ the allow-list as the final gate.
   overrides the locally generated one, and pressing Enter in any field
   submits the form (the username field is focused when the dialog
   opens).
+- **2026-12-10 — Release notes gate.** Starting with the release after
+  v1.0.1, every tag must ship hand-written English notes in
+  `docs/releases/<tag>.md`, committed before the tag is created. The
+  release workflow checks the file exists at the tagged commit and
+  refuses to publish without it, and uses it as the release body instead
+  of the generated commit list. v1.0.1 predates the gate and keeps its
+  generated notes.

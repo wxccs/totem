@@ -146,6 +146,7 @@ jobs:
     needs: [linux, darwin, windows]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7.0.1
       - uses: actions/download-artifact@v8.0.2
         with:
           path: artifacts
@@ -156,6 +157,11 @@ jobs:
         run: |
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
+          notes="docs/releases/${GITHUB_REF_NAME}.md"
+          if [[ ! -s "${notes}" ]]; then
+            echo "error: ${notes} is missing or empty; every release needs hand-written notes (see AGENTS.md)" >&2
+            exit 1
+          fi
           ls -l artifacts
           # Re-tagging a released version replaces the previous release and
           # its assets; the tag itself is kept.
@@ -163,4 +169,4 @@ jobs:
           gh release create "${GITHUB_REF_NAME}" artifacts/* \
             --repo "${GITHUB_REPOSITORY}" \
             --title "Totem ${version}" \
-            --generate-notes
+            --notes-file "${notes}"
