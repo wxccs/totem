@@ -468,29 +468,48 @@ func (a *App) saveVaultForTest() error {
 	return nil
 }
 
-// TestTopBarActionsStayVisibleAtMinimumWidth pins the top bar layout: at
-// the minimum window width the About and Settings actions must stay inside
-// the window instead of being pushed past the right edge by the fixed-width
-// search field. The narrower check covers the real client area, which is
-// smaller than the requested window width by the frame border.
-func TestTopBarActionsStayVisibleAtMinimumWidth(t *testing.T) {
+// TestActionsStayVisibleAtMinimumWidth pins the chrome layout: at the
+// minimum window width the view switch in the top bar and the About and
+// Settings actions in the bottom right corner must stay inside the window,
+// in every language. The narrower check covers the real client area, which
+// is smaller than the requested window width by the frame border.
+func TestActionsStayVisibleAtMinimumWidth(t *testing.T) {
 	// ActionIcon buttons are 36 DIPs wide; Find returns the label run, so
 	// grow the label box back to the button box around its center.
 	const actionButtonBox = 36
 
-	for _, width := range []int{minWindowWidth, minWindowWidth - 16} {
-		tester := myui.NewTester(testViewApp(t).view, width, 640)
-		tester.Frame()
+	app := testViewApp(t)
+	t.Cleanup(func() { i18n.SetLanguage("en") })
 
-		for _, want := range []string{i18n.T("about.title"), i18n.T("app.settings")} {
-			rect, ok := tester.Find(want)
-			if !ok {
-				t.Fatalf("%q action not rendered at %dpx; texts: %v", want, width, tester.Texts())
+	for _, language := range i18n.Available() {
+		i18n.SetLanguage(language)
+		for _, width := range []int{minWindowWidth, minWindowWidth - 16} {
+			tester := myui.NewTester(app.view, width, 640)
+			tester.Frame()
+
+			for _, key := range []string{"about.title", "app.settings"} {
+				want := i18n.T(key)
+				rect, ok := tester.Find(want)
+				if !ok {
+					t.Fatalf("%q action not rendered at %dpx in %s; texts: %v", want, width, language, tester.Texts())
+				}
+				right := rect.X + rect.W/2 + actionButtonBox/2
+				if rect.X < 0 || right > float32(width-chromePaddingX)+0.5 {
+					t.Errorf("%q action button ends at %.1fpx, outside the %dpx window's padded area in %s",
+						want, right, width, language)
+				}
 			}
-			right := rect.X + rect.W/2 + actionButtonBox/2
-			if rect.X < 0 || right > float32(width-16) {
-				t.Errorf("%q action button ends at %.1fpx, outside the %dpx window's padded area",
-					want, right, width)
+
+			for _, key := range []string{"view.flat", "view.grouped"} {
+				want := i18n.T(key)
+				rect, ok := tester.Find(want)
+				if !ok {
+					t.Fatalf("%q view switch not rendered at %dpx in %s; texts: %v", want, width, language, tester.Texts())
+				}
+				if rect.X < 0 || rect.X+rect.W > float32(width-chromePaddingX)+0.5 {
+					t.Errorf("%q view switch label ends at %.1fpx, outside the %dpx window's padded area in %s",
+						want, rect.X+rect.W, width, language)
+				}
 			}
 		}
 	}

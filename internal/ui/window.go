@@ -9,14 +9,17 @@ import (
 const (
 	// minWindowWidth keeps the top bar and the hidden-code placeholder on
 	// one line.
-	minWindowWidth = 720
+	minWindowWidth = 427
 	// minWindowHeight keeps the list usable.
 	minWindowHeight = 480
 	// defaultWindowHeight is the height of a first launch.
 	defaultWindowHeight = 640
-	// searchBarWidth keeps the fixed-width search field from pushing the
-	// About and Settings actions past the right edge at minWindowWidth.
-	searchBarWidth = 260
+	// searchBarWidth is the minimum width of the search field; it grows
+	// with the window up to searchBarMaxWidth.
+	searchBarWidth    = 70
+	searchBarMaxWidth = 220
+	// chromePaddingX is the horizontal padding of the top and bottom bars.
+	chromePaddingX = 12
 )
 
 // initialWindowPosition returns the saved top-left corner, or nil to center

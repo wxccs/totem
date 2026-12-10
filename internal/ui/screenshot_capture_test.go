@@ -99,7 +99,7 @@ func TestCaptureUIScreenshots(t *testing.T) {
 	app.aboutOpen = false
 
 	// Narrow window: the hidden-code placeholder must stay on one line.
-	narrowTester := myui.NewTester(app.view, 720, 640)
+	narrowTester := myui.NewTester(app.view, minWindowWidth, defaultWindowHeight)
 	narrowTester.Frame()
 	file, err := os.Create(filepath.Join(dir, "10-narrow.png"))
 	if err != nil {

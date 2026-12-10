@@ -518,10 +518,10 @@ func (a *App) enterReady() {
 	a.refreshTray()
 }
 
-// viewTopBar renders the title, search, view switch and settings action.
+// viewTopBar renders the title, search and view switch.
 func (a *App) viewTopBar(c *myui.Context) {
 	tk := theme.TokensOf(c)
-	myui.Row(c).PaddingX(16).PaddingY(12).Gap(12).AlignItems(myui.Center).
+	myui.Row(c).PaddingX(chromePaddingX).PaddingY(12).Gap(6).AlignItems(myui.Center).
 		BorderColor(tk.Border).BorderStyle(myui.BorderSolid).BorderWidth(0, 0, 1, 0).
 		Children(func() {
 			display.Text(c, i18n.T("app.title"), display.TextProps{FontSize: 22, Strong: true})
@@ -529,7 +529,7 @@ func (a *App) viewTopBar(c *myui.Context) {
 				Placeholder: i18n.T("search.placeholder"),
 				ShortKey:    "mod+f",
 				Size:        theme.Middle,
-			}).Width(searchBarWidth)
+			}).MinWidth(searchBarWidth).MaxWidth(searchBarMaxWidth).Grow(1)
 			a.model.SetQuery(a.query)
 
 			myui.Spacer(c)
@@ -551,24 +551,14 @@ func (a *App) viewTopBar(c *myui.Context) {
 				}
 				a.saveSettings()
 			}
-
-			if action.ActionIcon(c, lucide.Info(), action.ActionIconProps{
-				Title: i18n.T("about.title"),
-			}).Clicked() {
-				a.aboutOpen = true
-			}
-			if action.ActionIcon(c, lucide.Settings(), action.ActionIconProps{
-				Title: i18n.T("app.settings"),
-			}).Clicked() {
-				a.openSettings()
-			}
 		})
 }
 
-// viewBottomBar renders the add action.
+// viewBottomBar renders the add and data actions with the about and
+// settings actions in the bottom right corner.
 func (a *App) viewBottomBar(c *myui.Context) {
 	tk := theme.TokensOf(c)
-	myui.Row(c).PaddingX(16).PaddingY(12).Gap(8).AlignItems(myui.Center).
+	myui.Row(c).PaddingX(chromePaddingX).PaddingY(12).Gap(6).AlignItems(myui.Center).
 		BorderColor(tk.Border).BorderStyle(myui.BorderSolid).BorderWidth(1, 0, 0, 0).
 		Children(func() {
 			if key := overlay.DropdownMenu(c, &a.addMenuOpen, overlay.DropdownMenuProps{Items: []overlay.MenuItem{
@@ -609,6 +599,19 @@ func (a *App) viewBottomBar(c *myui.Context) {
 				case "import":
 					a.startBackupImport()
 				}
+			}
+
+			myui.Spacer(c)
+
+			if action.ActionIcon(c, lucide.Info(), action.ActionIconProps{
+				Title: i18n.T("about.title"),
+			}).Clicked() {
+				a.aboutOpen = true
+			}
+			if action.ActionIcon(c, lucide.Settings(), action.ActionIconProps{
+				Title: i18n.T("app.settings"),
+			}).Clicked() {
+				a.openSettings()
 			}
 		})
 }
