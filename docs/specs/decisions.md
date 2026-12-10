@@ -449,6 +449,27 @@ the allow-list as the final gate.
   FinalizeAddAuthenticator, and can be resumed from the row if the app
   closes mid-flow. Pending entries show a tag and no codes and are
   skipped by the tray menu, hotkeys, auto-copy and exports.
+- **2026-12-11 — Narrower window, bottom-right actions and responsive
+  search box (user decision).** The About and Settings icons moved from
+  the top bar to the bottom right corner, and the minimum window width
+  was lowered to 427, two-thirds of the previous 640. The search field
+  is no longer fixed at 260: it grows from a 70 minimum to a 220
+  maximum, so it shortens in a narrow window and stays moderate in a
+  wide one; the top and bottom bars use 12-DIP horizontal padding and
+  6-DIP gaps. This supersedes the 2026-12-09 "720 is the width at which
+  the fixed top bar no longer clips" conclusion. The chrome fit test
+  now renders every locale at the minimum width and at the client area
+  inside the frame, checking the top-bar view switch and the
+  bottom-right actions; the longest translations (the Indonesian
+  "Dikelompokkan" view switch in particular) set the real bound.
+- **2026-12-11 — Tray authenticator menu lists every entry (user
+  decision).** The tray authenticator submenu previously truncated the
+  list to 30 entries, so authenticators beyond that were unreachable,
+  and pending entries consumed slots before being skipped. The submenu
+  now lists every non-pending authenticator in `order`; the native
+  menus draw their own up/down triangle indicators and handle the mouse
+  wheel when a menu is taller than the screen, so no in-app pagination
+  is added.
 - **2026-12-10 — Canonical repository owner.** `wxccs` is the real
   owner of the repository, not a placeholder; the README no longer
   describes it as one and the canonical module path stays

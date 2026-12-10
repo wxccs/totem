@@ -7,10 +7,12 @@ Translated from section 9 of the totem master prompt (decision date
 
 - Single main window, Lobe design language (`Tokens` light/dark themes,
   follows the system or manual switching); per-monitor DPI aware.
-- Layout: compact top area (title + search box + view switch + settings
-  ActionIcon), authenticator list in the center (`ScrollArea`), bottom
-  action bar (Add menu + empty-state guidance). The window title includes
-  the build version.
+- Layout: compact top area (title + responsive search box + view
+  switch), authenticator list in the center (`ScrollArea`), bottom action
+  bar (Add menu, import/export menu, and the About and Settings actions
+  in the bottom-right corner). The search box is 70–220 DIP wide and the
+  minimum window width is 427 DIP. The window title includes the build
+  version.
 - Empty state: `Empty` + `GuideCard` guiding add/import.
 - Window close behavior follows settings: quit outright or stay in the
   tray (M4 takes over the tray).
