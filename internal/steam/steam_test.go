@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -49,8 +50,11 @@ func TestTimeHashGolden(t *testing.T) {
 	}
 }
 
-// stubServer emulates the Steam authentication, IMobileAuth, and
-// confirmation endpoints.
+// fixtureAccessToken is a JWT-shaped access token expiring in 2030.
+const fixtureAccessToken = "eyJhbGciOiJIUzI1NiJ9.eyJleHAiOjE5MDAwMDAwMDAsImlhdCI6MTg5OTk5MDAwMH0.fixture-signature"
+
+// stubServer emulates the Steam authentication and confirmation
+// endpoints.
 type stubServer struct {
 	server   *httptest.Server
 	private  *rsa.PrivateKey
@@ -60,9 +64,10 @@ type stubServer struct {
 }
 
 type recordedRequest struct {
-	path  string
-	query string
-	form  map[string]string
+	path   string
+	query  string
+	form   map[string]string
+	cookie string
 }
 
 func newStubServer(t *testing.T) *stubServer {
@@ -160,41 +165,48 @@ func newStubServer(t *testing.T) *stubServer {
 		}
 		w.Header().Set("x-eresult", "1")
 		_ = json.NewEncoder(w).Encode(map[string]any{"response": map[string]any{
-			"access_token":  "fixture-oauth-token",
+			"access_token":  fixtureAccessToken,
 			"refresh_token": "fixture-refresh-token",
 		}})
 	})
 
-	mux.HandleFunc("/IMobileAuthService/GetWGToken/v0001", func(w http.ResponseWriter, r *http.Request) {
-		stub.record(r)
-		_ = r.ParseForm()
-		if r.Form.Get("access_token") != "fixture-oauth-token" {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
-			return
-		}
-		_ = json.NewEncoder(w).Encode(map[string]any{
-			"response": map[string]string{
-				"token":        "fixture-token",
-				"token_secure": "fixture-token-secure",
-			},
-		})
-	})
-
-	mux.HandleFunc("/ITwoFactorService/QueryTime/v0001", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/ITwoFactorService/QueryTime/v1/", func(w http.ResponseWriter, r *http.Request) {
 		stub.record(r)
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"response": map[string]string{"server_time": "1700000600"},
 		})
 	})
 
-	mux.HandleFunc("/mobileconf/conf", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/mobileconf/getlist", func(w http.ResponseWriter, r *http.Request) {
 		stub.record(r)
-		_, _ = w.Write([]byte(mobileConfHTML))
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"success": true, "needauth": false, "message": "",
+			"conf": []map[string]any{
+				{
+					"id": 111, "nonce": 222, "creator_id": 333, "type": "trade",
+					"headline": "You are trading item one",
+					"summary":  []string{"to Buyer", "2 hours ago"},
+					"icon":     "https://cdn.example/item1.png",
+				},
+				{
+					"id": 333, "nonce": 444, "creator_id": 555, "type": "trade",
+					"headline": "You are receiving item two",
+					"summary":  []string{"from Seller"},
+				},
+			},
+		})
 	})
 
 	mux.HandleFunc("/mobileconf/ajaxop", func(w http.ResponseWriter, r *http.Request) {
 		stub.record(r)
 		_ = json.NewEncoder(w).Encode(map[string]any{"success": true})
+	})
+
+	mux.HandleFunc("/mobileconf/details/111", func(w http.ResponseWriter, r *http.Request) {
+		stub.record(r)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"success": true, "html": "<div>fixture details</div>",
+		})
 	})
 
 	stub.server = httptest.NewServer(mux)
@@ -210,7 +222,12 @@ func (s *stubServer) record(r *http.Request) {
 	for key := range r.Form {
 		form[key] = r.Form.Get(key)
 	}
-	s.requests = append(s.requests, recordedRequest{path: r.URL.Path, query: r.URL.RawQuery, form: form})
+	s.requests = append(s.requests, recordedRequest{
+		path:   r.URL.Path,
+		query:  r.URL.RawQuery,
+		form:   form,
+		cookie: r.Header.Get("Cookie"),
+	})
 }
 
 func (s *stubServer) find(path string) (recordedRequest, bool) {
@@ -254,22 +271,6 @@ func recordedInput(t *testing.T, request recordedRequest) map[string]any {
 	return input
 }
 
-const mobileConfHTML = `<html><body><div class="mobileconf_list">
-<div class="mobileconf_list_entry" data-confid="111" data-key="222" data-type="2">
-<img src="https://cdn.example/item1.png">
-<div class="mobileconf_list_entry_content">
-<div class="mobileconf_list_entry_description">You are trading item one</div>
-<div class="mobileconf_list_entry_description">to Buyer</div>
-<div class="mobileconf_list_entry_description">2 hours ago</div>
-</div>
-</div>
-<div class="mobileconf_list_entry" data-confid="333" data-key="444" data-type="3">
-<div class="mobileconf_list_entry_content">
-<div class="mobileconf_list_entry_description">You are receiving item two</div>
-</div>
-</div>
-</div></body></html>`
-
 func newTestClient(t *testing.T, stub *stubServer) *Client {
 	t.Helper()
 	client := New(Config{
@@ -278,7 +279,7 @@ func newTestClient(t *testing.T, stub *stubServer) *Client {
 	})
 	client.SetAccount(Account{
 		SteamID:        "76561190000000000",
-		AccessToken:    "fixture-oauth-token",
+		AccessToken:    fixtureAccessToken,
 		IdentitySecret: identitySecret,
 		DeviceID:       "android:00112233-4455-6677-8899-aabbccddeeff",
 		ServerTimeDiff: 0,
@@ -316,6 +317,9 @@ func TestLoginSuccess(t *testing.T) {
 	begin := recordedInput(t, beginRequest)
 	if begin["account_name"] != "fixture-user" {
 		t.Errorf("account_name = %v", begin["account_name"])
+	}
+	if begin["device_friendly_name"] != "Totem" {
+		t.Errorf("device_friendly_name = %v", begin["device_friendly_name"])
 	}
 	if begin["platform_type"] != float64(3) {
 		t.Errorf("platform_type = %v, want 3 (mobile app)", begin["platform_type"])
@@ -423,25 +427,59 @@ func TestListConfirmations(t *testing.T) {
 	}
 
 	first := confirmations[0]
-	if first.ID != "111" || first.Key != "222" {
+	if first.ID != "111" || first.Key != "222" || first.CreatorID != "333" {
 		t.Errorf("first confirmation = %+v", first)
+	}
+	if first.Type != "trade" {
+		t.Errorf("type = %q", first.Type)
 	}
 	if first.IconURL != "https://cdn.example/item1.png" {
 		t.Errorf("icon = %q", first.IconURL)
 	}
-	if first.Title != "You are trading item one" || first.Secondary != "to Buyer" || first.Time != "2 hours ago" {
-		t.Errorf("descriptions = %q/%q/%q", first.Title, first.Secondary, first.Time)
+	if first.Title != "You are trading item one" || first.Secondary() != "to Buyer · 2 hours ago" {
+		t.Errorf("title/secondary = %q/%q", first.Title, first.Secondary())
+	}
+	if len(first.Summary) != 2 {
+		t.Errorf("summary = %v", first.Summary)
 	}
 
-	request, ok := stub.find("/mobileconf/conf")
+	request, ok := stub.find("/mobileconf/getlist")
 	if !ok {
-		t.Fatal("conf list request missing")
+		t.Fatal("confirmation list request missing")
 	}
-	if !strings.Contains(request.query, "tag=conf") || !strings.Contains(request.query, "m=android") {
+	query, err := url.ParseQuery(request.query)
+	if err != nil {
+		t.Fatalf("parsing list query: %v", err)
+	}
+	if query.Get("tag") != "conf" || query.Get("m") != "react" {
 		t.Errorf("list query = %q", request.query)
 	}
-	if !strings.Contains(request.query, "t=1700000000") {
+	if query.Get("t") != "1700000000" {
 		t.Errorf("list query lacks server time: %q", request.query)
+	}
+	if query.Get("p") != "android:00112233-4455-6677-8899-aabbccddeeff" ||
+		query.Get("a") != "76561190000000000" {
+		t.Errorf("list query identity = %q", request.query)
+	}
+	expectedHash, err := TimeHash(identitySecret, 1700000000, "conf")
+	if err != nil {
+		t.Fatalf("TimeHash: %v", err)
+	}
+	if query.Get("k") != expectedHash {
+		t.Errorf("list hash = %q, want %q", query.Get("k"), expectedHash)
+	}
+	if !strings.Contains(request.cookie, "steamLoginSecure=76561190000000000%7C%7C"+fixtureAccessToken) {
+		t.Errorf("list cookie lacks the access token: %q", request.cookie)
+	}
+	if !strings.Contains(request.cookie, "sessionid=") || !strings.Contains(request.cookie, "mobileClient=android") {
+		t.Errorf("list cookie lacks the mobile client: %q", request.cookie)
+	}
+}
+
+func TestParseConfirmationsNeedsAuthentication(t *testing.T) {
+	_, err := ParseConfirmations([]byte(`{"success":false,"needauth":true}`))
+	if !errors.Is(err, ErrNotLoggedIn) {
+		t.Errorf("error = %v, want ErrNotLoggedIn", err)
 	}
 }
 
@@ -460,42 +498,100 @@ func TestAcceptAndDeny(t *testing.T) {
 
 	stub.mu.Lock()
 	defer stub.mu.Unlock()
-	var ops []string
+	var ops, tags, hashes []string
 	for _, request := range stub.requests {
 		if request.path != "/mobileconf/ajaxop" {
 			continue
 		}
-		if request.query == "" {
-			t.Error("ajaxop query missing")
+		query, err := url.ParseQuery(request.query)
+		if err != nil {
+			t.Fatalf("parsing ajaxop query: %v", err)
 		}
-		for _, pair := range strings.Split(request.query, "&") {
-			if strings.HasPrefix(pair, "op=") {
-				ops = append(ops, strings.TrimPrefix(pair, "op="))
-			}
+		ops = append(ops, query.Get("op"))
+		tags = append(tags, query.Get("tag"))
+		hashes = append(hashes, query.Get("k"))
+		if query.Get("cid") != "111" || query.Get("ck") != "222" {
+			t.Errorf("ajaxop confirmation = %q", request.query)
+		}
+		if !strings.Contains(request.cookie, "steamLoginSecure=") {
+			t.Errorf("ajaxop cookie = %q", request.cookie)
 		}
 	}
 	if len(ops) != 2 || ops[0] != "allow" || ops[1] != "cancel" {
 		t.Errorf("ops = %v, want [allow cancel]", ops)
 	}
+	if len(tags) != 2 || tags[0] != "accept" || tags[1] != "reject" {
+		t.Errorf("tags = %v, want [accept reject]", tags)
+	}
+	for index, tag := range tags {
+		expected, err := TimeHash(identitySecret, 1700000000, tag)
+		if err != nil {
+			t.Fatalf("TimeHash: %v", err)
+		}
+		if hashes[index] != expected {
+			t.Errorf("%s hash = %q, want %q", tag, hashes[index], expected)
+		}
+	}
 }
 
-func TestRefreshSession(t *testing.T) {
+func TestConfirmationDetails(t *testing.T) {
 	stub := newStubServer(t)
 	client := newTestClient(t, stub)
+	client.SetClock(func() time.Time { return time.Unix(1700000000, 0) })
+
+	html, err := client.ConfirmationDetails(context.Background(), Confirmation{ID: "111"})
+	if err != nil {
+		t.Fatalf("ConfirmationDetails: %v", err)
+	}
+	if html != "<div>fixture details</div>" {
+		t.Errorf("details = %q", html)
+	}
+
+	request, ok := stub.find("/mobileconf/details/111")
+	if !ok {
+		t.Fatal("details request missing")
+	}
+	query, err := url.ParseQuery(request.query)
+	if err != nil {
+		t.Fatalf("parsing details query: %v", err)
+	}
+	if query.Get("tag") != "details" {
+		t.Errorf("details tag = %q", query.Get("tag"))
+	}
+	expectedHash, err := TimeHash(identitySecret, 1700000000, "details")
+	if err != nil {
+		t.Fatalf("TimeHash: %v", err)
+	}
+	if query.Get("k") != expectedHash {
+		t.Errorf("details hash = %q, want %q", query.Get("k"), expectedHash)
+	}
+	if !strings.Contains(request.cookie, "steamLoginSecure=") {
+		t.Errorf("details cookie = %q", request.cookie)
+	}
+}
+
+func TestRefreshSessionAcceptsValidAccessToken(t *testing.T) {
+	stub := newStubServer(t)
+	client := newTestClient(t, stub)
+	client.SetClock(func() time.Time { return time.Unix(1700000000, 0) })
 
 	if err := client.RefreshSession(context.Background()); err != nil {
 		t.Fatalf("RefreshSession: %v", err)
 	}
+	stub.mu.Lock()
+	defer stub.mu.Unlock()
+	if len(stub.requests) != 0 {
+		t.Errorf("valid access token triggered %d requests", len(stub.requests))
+	}
 }
 
-// TestRefreshSessionRenewsAccessTokenFromRefreshToken pins that a stored
-// refresh token replaces a missing or expired access token before the
-// mobile session is validated.
-func TestRefreshSessionRenewsAccessTokenFromRefreshToken(t *testing.T) {
+func TestRefreshSessionRenewsExpiredAccessToken(t *testing.T) {
 	stub := newStubServer(t)
 	client := New(Config{CommunityURL: stub.server.URL, APIURL: stub.server.URL})
+	client.SetClock(func() time.Time { return time.Unix(1700000000, 0) })
 	client.SetAccount(Account{
 		SteamID:        "76561190000000000",
+		AccessToken:    testJWT(t, 1699999000),
 		RefreshToken:   "fixture-refresh-token",
 		IdentitySecret: identitySecret,
 	})
@@ -503,17 +599,23 @@ func TestRefreshSessionRenewsAccessTokenFromRefreshToken(t *testing.T) {
 	if err := client.RefreshSession(context.Background()); err != nil {
 		t.Fatalf("RefreshSession: %v", err)
 	}
-	if got := client.Account().AccessToken; got != "fixture-oauth-token" {
-		t.Errorf("renewed access token = %q, want fixture-oauth-token", got)
+	if got := client.Account().AccessToken; got != fixtureAccessToken {
+		t.Errorf("renewed access token = %q, want fixture token", got)
 	}
-	request, ok := stub.find("/IAuthenticationService/GenerateAccessTokenForApp/v1/")
-	if !ok {
+	if _, ok := stub.find("/IAuthenticationService/GenerateAccessTokenForApp/v1/"); !ok {
 		t.Fatal("access token renewal request missing")
 	}
-	input := recordedInput(t, request)
-	if input["refresh_token"] != "fixture-refresh-token" {
-		t.Errorf("refresh_token = %v", input["refresh_token"])
+}
+
+// testJWT returns a JWT-shaped token with the given expiry.
+func testJWT(t *testing.T, expiry int64) string {
+	t.Helper()
+	claims, err := json.Marshal(map[string]int64{"exp": expiry})
+	if err != nil {
+		t.Fatalf("marshalling claims: %v", err)
 	}
+	payload := base64.RawURLEncoding.EncodeToString(claims)
+	return "eyJhbGciOiJIUzI1NiJ9." + payload + ".fixture-signature"
 }
 
 func TestPollerStormPrevention(t *testing.T) {
@@ -611,5 +713,81 @@ func TestPollerAutoconfirm(t *testing.T) {
 	}
 	if len(accepted) != 2 || accepted[0] != "2" || accepted[1] != "1" {
 		t.Errorf("accepted = %v, want reverse order [2 1]", accepted)
+	}
+}
+
+func TestRenewSessionForcesRenewal(t *testing.T) {
+	stub := newStubServer(t)
+	client := newTestClient(t, stub)
+	client.SetAccount(Account{
+		SteamID:        "76561190000000000",
+		AccessToken:    fixtureAccessToken,
+		RefreshToken:   "fixture-refresh-token",
+		IdentitySecret: identitySecret,
+		DeviceID:       "android:00112233-4455-6677-8899-aabbccddeeff",
+	})
+
+	if err := client.RenewSession(context.Background()); err != nil {
+		t.Fatalf("RenewSession: %v", err)
+	}
+	if _, ok := stub.find("/IAuthenticationService/GenerateAccessTokenForApp/v1/"); !ok {
+		t.Fatal("forced renewal did not call GenerateAccessTokenForApp")
+	}
+
+	client.SetAccount(Account{SteamID: "76561190000000000", AccessToken: fixtureAccessToken})
+	if err := client.RenewSession(context.Background()); !errors.Is(err, ErrNotLoggedIn) {
+		t.Errorf("renewal without a refresh token = %v, want ErrNotLoggedIn", err)
+	}
+}
+
+func TestBeginLoginSessionSubmitCodeAndPoll(t *testing.T) {
+	stub := newStubServer(t)
+	client := newTestClient(t, stub)
+
+	session, err := client.BeginLogin(context.Background(), "fixture-user", "fixture-password")
+	if err != nil {
+		t.Fatalf("BeginLogin: %v", err)
+	}
+	if session.SteamID() != "76561190000000000" {
+		t.Errorf("steam id = %q", session.SteamID())
+	}
+	if got := session.RequiredCodeType(); got != guardTypeDeviceCode {
+		t.Errorf("required code type = %d, want %d", got, guardTypeDeviceCode)
+	}
+	if got := session.Confirmations(); len(got) != 1 || got[0] != guardTypeDeviceCode {
+		t.Errorf("confirmations = %v", got)
+	}
+
+	if err := session.SubmitCode(context.Background(), "PV9M4"); err != nil {
+		t.Fatalf("SubmitCode: %v", err)
+	}
+	result, err := session.Poll(context.Background())
+	if err != nil {
+		t.Fatalf("Poll: %v", err)
+	}
+	if result.AccessToken != "fixture-oauth-token" || result.SteamID != "76561190000000000" {
+		t.Errorf("result = %+v", result)
+	}
+
+	update, ok := stub.find("/IAuthenticationService/UpdateAuthSessionWithSteamGuardCode/v1/")
+	if !ok {
+		t.Fatal("Steam Guard code request missing")
+	}
+	input := recordedInput(t, update)
+	if input["code"] != "PV9M4" || input["code_type"] != float64(guardTypeDeviceCode) {
+		t.Errorf("update input = %v", input)
+	}
+}
+
+func TestLoginSessionRejectsEmptyCode(t *testing.T) {
+	stub := newStubServer(t)
+	client := newTestClient(t, stub)
+
+	session, err := client.BeginLogin(context.Background(), "fixture-user", "fixture-password")
+	if err != nil {
+		t.Fatalf("BeginLogin: %v", err)
+	}
+	if err := session.SubmitCode(context.Background(), "  "); !errors.Is(err, ErrTwoFactorRequired) {
+		t.Errorf("empty code error = %v, want ErrTwoFactorRequired", err)
 	}
 }

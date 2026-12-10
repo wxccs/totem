@@ -22,16 +22,27 @@ var (
 	// ErrEnrollmentIncomplete reports a finalize attempt that never
 	// completed within the retry budget.
 	ErrEnrollmentIncomplete = errors.New("steam: authenticator enrollment did not complete")
+	// ErrAuthenticatorPresent reports an account that already has a mobile
+	// authenticator linked (status 29).
+	ErrAuthenticatorPresent = errors.New("steam: an authenticator is already linked to the account")
 )
 
 const (
 	// finalizeMaxAttempts is the default retry budget for the finalize
 	// step; each retry advances the authenticator time by one period.
 	finalizeMaxAttempts = 30
-	// finalizeRetryStepMs advances the authenticator time per retry.
-	finalizeRetryStepMs = 30_000
-	// enrollmentStatusActivationBad is Steam's status for a wrong SMS code.
+	// finalizeRetryStepSeconds advances the authenticator time per retry.
+	finalizeRetryStepSeconds = 30
+	// Enrollment statuses from ITwoFactorService.
+	enrollmentStatusOK            = 1
+	enrollmentStatusNoPhone       = 2
+	enrollmentStatusAuthenticator = 29
+	enrollmentStatusCodeMismatch  = 88
 	enrollmentStatusActivationBad = 89
+
+	// Next steps from ETwoFactorNextStep that take a code.
+	enrollmentStepEnterSMSCode   = 2
+	enrollmentStepEnterEmailCode = 3
 )
 
 // EnrollmentResult carries the shared secrets returned by
@@ -48,24 +59,35 @@ type EnrollmentResult struct {
 	ServerTime     int64
 	Secret1        string
 	Status         int
+	// NextStep is Steam's ETwoFactorNextStep: 2 asks for an SMS
+	// activation code, 3 for an email code, other values need no code.
+	NextStep int
+}
+
+// PhoneNumberResult reports a started phone number registration. The
+// caller confirms it through the link Steam sends to
+// ConfirmationEmailAddress.
+type PhoneNumberResult struct {
+	ConfirmationEmailAddress string
+	PhoneNumberFormatted     string
 }
 
 // AddAuthenticator registers a new Steam mobile authenticator with the given
 // device identifier ("android:<uuid>"). The account must be signed in and
-// have a phone number linked for the SMS activation step.
+// have a verified phone number linked for the SMS activation step.
 func (c *Client) AddAuthenticator(ctx context.Context, deviceIdentifier string) (*EnrollmentResult, error) {
-	c.mu.Lock()
-	account := c.account
-	c.mu.Unlock()
-	if account.AccessToken == "" || account.SteamID == "" {
-		return nil, ErrNotLoggedIn
+	if strings.TrimSpace(deviceIdentifier) == "" {
+		return nil, errors.New("steam: empty device identifier")
 	}
 
+	account := c.Account()
 	form := url.Values{}
-	form.Set("access_token", account.AccessToken)
 	form.Set("steamid", account.SteamID)
 	form.Set("authenticator_type", "1")
 	form.Set("device_identifier", deviceIdentifier)
+	form.Set("sms_phone_id", "1")
+	form.Set("version", "2")
+	form.Set("authenticator_time", strconv.FormatInt(c.serverSeconds(), 10))
 
 	var payload struct {
 		Response struct {
@@ -78,13 +100,20 @@ func (c *Client) AddAuthenticator(ctx context.Context, deviceIdentifier string) 
 			ServerTime     string `json:"server_time"`
 			Secret1        string `json:"secret_1"`
 			Status         int    `json:"status"`
+			NextStep       int    `json:"next_step"`
 		} `json:"response"`
 	}
-	if err := c.postJSON(ctx, c.apiURL+"/ITwoFactorService/AddAuthenticator/v0001", form, &payload); err != nil {
+	if err := c.postService(ctx, "ITwoFactorService", "AddAuthenticator", form, &payload); err != nil {
 		return nil, err
 	}
 
 	response := payload.Response
+	switch response.Status {
+	case enrollmentStatusNoPhone:
+		return nil, ErrPhoneRequired
+	case enrollmentStatusAuthenticator:
+		return nil, ErrAuthenticatorPresent
+	}
 	if response.SharedSecret == "" || response.IdentitySecret == "" {
 		return nil, fmt.Errorf("%w: missing secrets in the response", ErrEnrollmentIncomplete)
 	}
@@ -101,27 +130,26 @@ func (c *Client) AddAuthenticator(ctx context.Context, deviceIdentifier string) 
 		ServerTime:     serverTime,
 		Secret1:        response.Secret1,
 		Status:         response.Status,
+		NextStep:       response.NextStep,
 	}
 
 	// The shared secret doubles as the HMAC key of the Steam Guard codes
-	// during finalization; accept it in base64 form.
+	// during finalization; accept it in base64 form. The next step decides
+	// whether the activation code comes from an SMS or from an email.
 	c.mu.Lock()
 	c.account.SteamID = result.SteamID
 	c.account.IdentitySecret = result.IdentitySecret
+	c.enrollmentStep = response.NextStep
 	c.mu.Unlock()
 
 	return result, nil
 }
 
 // FinalizeEnrollment completes the enrollment with the SMS activation code.
-// codeFn returns a full Steam Guard code for a counter; the caller computes
-// it from the freshly returned shared secret. retries bounds the
-// time-drift retries; zero uses 30.
-func (c *Client) FinalizeEnrollment(ctx context.Context, activationCode string, codeFor func(unixMs int64) (string, error), retries int) error {
-	c.mu.Lock()
-	account := c.account
-	now := c.now
-	c.mu.Unlock()
+// codeFor returns a full Steam Guard code for a server time in seconds;
+// retries bounds the time-drift retries; zero uses 30.
+func (c *Client) FinalizeEnrollment(ctx context.Context, activationCode string, codeFor func(unixSeconds int64) (string, error), retries int) error {
+	account := c.Account()
 	if account.AccessToken == "" || account.SteamID == "" {
 		return ErrNotLoggedIn
 	}
@@ -129,7 +157,15 @@ func (c *Client) FinalizeEnrollment(ctx context.Context, activationCode string, 
 		retries = finalizeMaxAttempts
 	}
 
-	authenticatorTime := now().UnixMilli()
+	c.mu.Lock()
+	step := c.enrollmentStep
+	c.mu.Unlock()
+	validateSMS := "0"
+	if step == enrollmentStepEnterSMSCode {
+		validateSMS = "1"
+	}
+
+	authenticatorTime := c.serverSeconds()
 	for attempt := 0; attempt < retries; attempt++ {
 		code, err := codeFor(authenticatorTime)
 		if err != nil {
@@ -137,11 +173,11 @@ func (c *Client) FinalizeEnrollment(ctx context.Context, activationCode string, 
 		}
 
 		form := url.Values{}
-		form.Set("access_token", account.AccessToken)
 		form.Set("steamid", account.SteamID)
-		form.Set("activation_code", activationCode)
 		form.Set("authenticator_code", code)
 		form.Set("authenticator_time", strconv.FormatInt(authenticatorTime, 10))
+		form.Set("activation_code", activationCode)
+		form.Set("validate_sms_code", validateSMS)
 
 		var payload struct {
 			Response struct {
@@ -150,17 +186,21 @@ func (c *Client) FinalizeEnrollment(ctx context.Context, activationCode string, 
 				Status   int  `json:"status"`
 			} `json:"response"`
 		}
-		if err := c.postJSON(ctx, c.apiURL+"/ITwoFactorService/FinalizeAddAuthenticator/v0001", form, &payload); err != nil {
+		if err := c.postService(ctx, "ITwoFactorService", "FinalizeAddAuthenticator", form, &payload); err != nil {
 			return err
 		}
 
 		switch {
 		case payload.Response.Status == enrollmentStatusActivationBad:
 			return ErrActivationCodeRejected
+		case payload.Response.Status == enrollmentStatusCodeMismatch:
+			// The code did not advance with Steam's clock; retry.
 		case payload.Response.Success && !payload.Response.WantMore:
 			return nil
+		case !payload.Response.Success:
+			return fmt.Errorf("steam: finalizing the authenticator failed (status %d)", payload.Response.Status)
 		}
-		authenticatorTime += finalizeRetryStepMs
+		authenticatorTime += finalizeRetryStepSeconds
 	}
 	return ErrEnrollmentIncomplete
 }
@@ -168,15 +208,12 @@ func (c *Client) FinalizeEnrollment(ctx context.Context, activationCode string, 
 // SendEnrollmentEmail asks Steam to send the "authenticator added"
 // confirmation email (email_type 2).
 func (c *Client) SendEnrollmentEmail(ctx context.Context) error {
-	c.mu.Lock()
-	account := c.account
-	c.mu.Unlock()
+	account := c.Account()
 	if account.AccessToken == "" || account.SteamID == "" {
 		return ErrNotLoggedIn
 	}
 
 	form := url.Values{}
-	form.Set("access_token", account.AccessToken)
 	form.Set("steamid", account.SteamID)
 	form.Set("email_type", "2")
 
@@ -185,107 +222,117 @@ func (c *Client) SendEnrollmentEmail(ctx context.Context) error {
 			Result int `json:"eresult"`
 		} `json:"response"`
 	}
-	return c.postJSON(ctx, c.apiURL+"/ITwoFactorService/SendEmail/v0001", form, &payload)
+	return c.postService(ctx, "ITwoFactorService", "SendEmail", form, &payload)
 }
 
-// Logon opens a community web session and returns its session ID, which the
-// phone-check endpoint expects.
-func (c *Client) Logon(ctx context.Context) (string, error) {
-	c.mu.Lock()
-	account := c.account
-	c.mu.Unlock()
-	if account.AccessToken == "" || account.SteamID == "" {
-		return "", ErrNotLoggedIn
+// SetPhoneNumber starts adding phoneNumber (E.164 digits without the
+// country code) to the account, registered in countryCode (for example
+// "DE"). Steam emails a confirmation link to ConfirmationEmailAddress;
+// call WaitingForPhoneEmail until it has been clicked, then
+// SendPhoneVerificationCode and VerifyPhoneWithCode.
+func (c *Client) SetPhoneNumber(ctx context.Context, phoneNumber, countryCode string) (*PhoneNumberResult, error) {
+	if strings.TrimSpace(phoneNumber) == "" || strings.TrimSpace(countryCode) == "" {
+		return nil, errors.New("steam: a phone number and country code are required")
 	}
 
 	form := url.Values{}
-	form.Set("access_token", account.AccessToken)
-	form.Set("steamid", account.SteamID)
+	form.Set("phone_number", strings.TrimSpace(phoneNumber))
+	form.Set("phone_country_code", strings.TrimSpace(countryCode))
 
 	var payload struct {
-		SessionID string `json:"sessionid"`
-		EResult   int    `json:"eresult"`
+		Response struct {
+			ConfirmationEmailAddress string `json:"confirmation_email_address"`
+			PhoneNumberFormatted     string `json:"phone_number_formatted"`
+		} `json:"response"`
 	}
-	if err := c.postJSON(ctx, c.apiURL+"/ISteamWebUserPresenceOAuth/Logon/v0001", form, &payload); err != nil {
-		return "", err
+	if err := c.postService(ctx, "IPhoneService", "SetAccountPhoneNumber", form, &payload); err != nil {
+		return nil, err
 	}
-	if payload.SessionID == "" {
-		return "", fmt.Errorf("steam: logon returned no session (eresult %d)", payload.EResult)
-	}
-	return payload.SessionID, nil
+	return &PhoneNumberResult{
+		ConfirmationEmailAddress: payload.Response.ConfirmationEmailAddress,
+		PhoneNumberFormatted:     payload.Response.PhoneNumberFormatted,
+	}, nil
 }
 
-// Logoff closes the community web session.
-func (c *Client) Logoff(ctx context.Context) error {
-	c.mu.Lock()
-	account := c.account
-	c.mu.Unlock()
-	if account.AccessToken == "" {
+// WaitingForPhoneEmail reports whether Steam still waits for the
+// confirmation email to be clicked, and how many seconds to wait before
+// asking again.
+func (c *Client) WaitingForPhoneEmail(ctx context.Context) (awaiting bool, secondsToWait int, err error) {
+	var payload struct {
+		Response struct {
+			AwaitingEmailConfirmation bool `json:"awaiting_email_confirmation"`
+			SecondsToWait             int  `json:"seconds_to_wait"`
+		} `json:"response"`
+	}
+	if err := c.postService(ctx, "IPhoneService", "IsAccountWaitingForEmailConfirmation", nil, &payload); err != nil {
+		return false, 0, err
+	}
+	return payload.Response.AwaitingEmailConfirmation, payload.Response.SecondsToWait, nil
+}
+
+// SendPhoneVerificationCode asks Steam to send the SMS verification code.
+func (c *Client) SendPhoneVerificationCode(ctx context.Context) error {
+	return c.postService(ctx, "IPhoneService", "SendPhoneVerificationCode", nil, nil)
+}
+
+// VerifyPhoneWithCode checks the SMS code Steam sent.
+func (c *Client) VerifyPhoneWithCode(ctx context.Context, code string) error {
+	if strings.TrimSpace(code) == "" {
+		return errors.New("steam: empty phone verification code")
+	}
+
+	form := url.Values{}
+	form.Set("code", strings.TrimSpace(code))
+	return c.postService(ctx, "IPhoneService", "VerifyAccountPhoneWithCode", form, nil)
+}
+
+// postService posts one Steam Web API service method with the account's
+// access token in the query, as the current clients do, and decodes its
+// JSON envelope.
+func (c *Client) postService(ctx context.Context, service, method string, form url.Values, target any) error {
+	account := c.Account()
+	if account.AccessToken == "" || account.SteamID == "" {
 		return ErrNotLoggedIn
 	}
 
-	form := url.Values{}
-	form.Set("access_token", account.AccessToken)
-	form.Set("steamid", account.SteamID)
-	return c.postJSON(ctx, c.apiURL+"/ISteamWebUserPresenceOAuth/Logoff/v0001", form, nil)
-}
+	query := url.Values{}
+	query.Set("access_token", account.AccessToken)
+	endpoint := c.apiURL + "/" + service + "/" + method + "/v1/?" + query.Encode()
 
-// HasPhone reports whether the account has a phone number linked, which
-// Steam requires for mobile authenticator enrollment.
-func (c *Client) HasPhone(ctx context.Context, sessionID string) (bool, error) {
-	values := url.Values{}
-	values.Set("op", "check")
-	values.Set("sessionid", sessionID)
-
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost,
-		c.communityURL+"/phoneajax", strings.NewReader(values.Encode()))
-	if err != nil {
-		return false, fmt.Errorf("steam: building phone check request: %w", err)
+	if form == nil {
+		form = url.Values{}
 	}
-	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	request.Header.Set("User-Agent", userAgent)
-	request.Header.Set("X-Requested-With", "com.valvesoftware.android.steam.community")
-
-	response, err := c.httpClient.Do(request)
-	if err != nil {
-		return false, fmt.Errorf("steam: checking phone: %w", err)
-	}
-	defer func() { _ = response.Body.Close() }()
-
-	var payload struct {
-		HasPhone bool `json:"has_phone"`
-	}
-	if err := decodeJSONBody(response, &payload); err != nil {
-		return false, fmt.Errorf("steam: decoding phone check: %w", err)
-	}
-	return payload.HasPhone, nil
-}
-
-// postJSON posts a form to a Steam Web API endpoint and decodes the JSON
-// envelope.
-func (c *Client) postJSON(ctx context.Context, endpoint string, form url.Values, target any) error {
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
 	if err != nil {
-		return fmt.Errorf("steam: building request: %w", err)
+		return fmt.Errorf("steam: building %s request: %w", method, err)
 	}
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	request.Header.Set("User-Agent", userAgent)
 
 	response, err := c.httpClient.Do(request)
 	if err != nil {
-		return fmt.Errorf("steam: request to %s: %w", endpoint, err)
+		return fmt.Errorf("steam: %s request: %w", method, err)
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("steam: %s returned %s", endpoint, response.Status)
+		return fmt.Errorf("steam: %s returned %s", method, response.Status)
 	}
 	if target == nil {
 		return nil
 	}
 	if err := decodeJSONBody(response, target); err != nil {
-		return fmt.Errorf("steam: decoding response from %s: %w", endpoint, err)
+		return fmt.Errorf("steam: decoding %s response: %w", method, err)
 	}
 	return nil
+}
+
+// serverSeconds returns the current Steam server time in seconds.
+func (c *Client) serverSeconds() int64 {
+	c.mu.Lock()
+	account := c.account
+	now := c.now
+	c.mu.Unlock()
+	return (now().UnixMilli() + account.ServerTimeDiff) / 1000
 }
 
 // DecodeBase64Secret decodes a base64 secret from an enrollment response.

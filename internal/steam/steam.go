@@ -11,6 +11,7 @@ import (
 	"crypto/sha1"
 	"encoding/base64"
 	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -22,8 +23,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"golang.org/x/net/html"
 )
 
 const (
@@ -31,8 +30,10 @@ const (
 	defaultCommunityURL = "https://steamcommunity.com"
 	// defaultAPIURL is the Steam Web API base URL.
 	defaultAPIURL = "https://api.steampowered.com"
-	// userAgent is the Android Steam app user agent.
-	userAgent = "Mozilla/5.0 (Linux; U; Android 4.1.1; en-us; Nexus 4 Build/JOP40D) AppleWebKit/534.30 (KHTML, like Gecko) Version/4.0 Mobile Safari/534.30"
+	// userAgent is the current Android Steam app user agent.
+	userAgent = "Dalvik/2.1.0 (Linux; U; Android 9; Valve Steam App Version/3)"
+	// mobileClientCookies marks requests as the Android mobile client.
+	mobileClientCookies = "mobileClient=android; mobileClientVersion=777777 3.6.4"
 )
 
 // Login and confirmation errors.
@@ -86,14 +87,60 @@ type LoginResult struct {
 	RefreshToken string
 }
 
-// Confirmation is one pending trade confirmation.
+// Confirmation is one pending trade or market confirmation.
 type Confirmation struct {
 	ID        string
 	Key       string
+	CreatorID string
+	Type      string
 	IconURL   string
 	Title     string
-	Secondary string
-	Time      string
+	Summary   []string
+}
+
+// Secondary joins the summary lines for a one-line row description.
+func (c Confirmation) Secondary() string {
+	return strings.Join(c.Summary, " · ")
+}
+
+// UnmarshalJSON decodes one mobile confirmation list entry. Steam sends
+// the identifiers as numbers and the type as an enum name.
+func (c *Confirmation) UnmarshalJSON(data []byte) error {
+	var entry struct {
+		ID        json.RawMessage `json:"id"`
+		Nonce     json.RawMessage `json:"nonce"`
+		CreatorID json.RawMessage `json:"creator_id"`
+		Type      json.RawMessage `json:"type"`
+		Icon      string          `json:"icon"`
+		Headline  string          `json:"headline"`
+		Summary   []string        `json:"summary"`
+	}
+	if err := json.Unmarshal(data, &entry); err != nil {
+		return err
+	}
+	c.ID = scalarText(entry.ID)
+	c.Key = scalarText(entry.Nonce)
+	c.CreatorID = scalarText(entry.CreatorID)
+	c.Type = scalarText(entry.Type)
+	c.IconURL = entry.Icon
+	c.Title = entry.Headline
+	c.Summary = entry.Summary
+	return nil
+}
+
+// scalarText returns the text of a JSON string or number.
+func scalarText(raw json.RawMessage) string {
+	text := string(bytes.TrimSpace(raw))
+	if text == "" || text == "null" {
+		return ""
+	}
+	if len(text) >= 2 && text[0] == '"' && text[len(text)-1] == '"' {
+		var value string
+		if err := json.Unmarshal(raw, &value); err == nil {
+			return value
+		}
+	}
+	return text
 }
 
 // Client talks to the Steam Community mobile endpoints.
@@ -103,8 +150,10 @@ type Client struct {
 	httpClient   *http.Client
 	now          func() time.Time
 
-	mu      sync.Mutex
-	account Account
+	mu             sync.Mutex
+	account        Account
+	sessionID      string
+	enrollmentStep int
 }
 
 // New creates a client.
@@ -114,6 +163,7 @@ func New(cfg Config) *Client {
 		apiURL:       strings.TrimRight(cfg.APIURL, "/"),
 		httpClient:   cfg.HTTPClient,
 		now:          time.Now,
+		sessionID:    randomSessionID(),
 	}
 	if client.communityURL == "" {
 		client.communityURL = defaultCommunityURL
@@ -261,10 +311,21 @@ type beginAuthResponse struct {
 	SteamID              flexibleUint64        `json:"steamid"`
 }
 
-// Login performs the credential login through IAuthenticationService.
-// codeFn returns the current Steam Guard code and is called only when a
-// confirmation needs one.
-func (c *Client) Login(ctx context.Context, username, password string, codeFn func() (string, error)) (*LoginResult, error) {
+// LoginSession is a started credential login, waiting for its Steam
+// Guard step and then for the session tokens. It lets an interface ask
+// the user for the Steam Guard code between BeginLogin and Poll.
+type LoginSession struct {
+	client        *Client
+	steamID       flexibleUint64
+	clientID      flexibleUint64
+	requestID     string
+	interval      time.Duration
+	confirmations []int
+}
+
+// BeginLogin starts a credential login and returns the session before any
+// Steam Guard code is submitted.
+func (c *Client) BeginLogin(ctx context.Context, username, password string) (*LoginSession, error) {
 	key, err := c.fetchPasswordKey(ctx, username)
 	if err != nil {
 		return nil, err
@@ -277,6 +338,7 @@ func (c *Client) Login(ctx context.Context, username, password string, codeFn fu
 
 	var begin beginAuthResponse
 	input := map[string]any{
+		"device_friendly_name": "Totem",
 		"account_name":         username,
 		"encrypted_password":   encryptedPassword,
 		"encryption_timestamp": key.timestamp,
@@ -296,21 +358,90 @@ func (c *Client) Login(ctx context.Context, username, password string, codeFn fu
 	if err := c.authServiceRequest(ctx, "BeginAuthSessionViaCredentials", input, &begin, nil); err != nil {
 		return nil, err
 	}
-
-	if err := c.confirmLogin(ctx, &begin, codeFn); err != nil {
-		return nil, err
-	}
-
-	steamID := string(begin.SteamID)
-	if steamID == "" {
+	if begin.SteamID == "" {
 		return nil, errors.New("steam: login response is missing the Steam ID")
 	}
 
-	accessToken, refreshToken, err := c.pollLogin(ctx, &begin)
+	interval := time.Duration(begin.Interval * float64(time.Second))
+	if interval <= 0 {
+		interval = 5 * time.Second
+	}
+	confirmations := make([]int, 0, len(begin.AllowedConfirmations))
+	for _, confirmation := range begin.AllowedConfirmations {
+		confirmations = append(confirmations, confirmation.ConfirmationType)
+	}
+	return &LoginSession{
+		client:        c,
+		steamID:       begin.SteamID,
+		clientID:      begin.ClientID,
+		requestID:     begin.RequestID,
+		interval:      interval,
+		confirmations: confirmations,
+	}, nil
+}
+
+// SteamID reports the account's Steam ID.
+func (s *LoginSession) SteamID() string {
+	return string(s.steamID)
+}
+
+// Confirmations lists the allowed EAuthSessionGuardType values of the
+// session.
+func (s *LoginSession) Confirmations() []int {
+	return append([]int(nil), s.confirmations...)
+}
+
+// RequiredCodeType reports the Steam Guard code the session needs: 3 for
+// a device code, 2 for an email code, 0 when no code is needed (the
+// confirmation is approved outside the app, or none is required).
+func (s *LoginSession) RequiredCodeType() int {
+	guard := 0
+	for _, confirmation := range s.confirmations {
+		switch confirmation {
+		case guardTypeDeviceCode:
+			guard = guardTypeDeviceCode
+		case guardTypeEmailCode:
+			if guard != guardTypeDeviceCode {
+				guard = guardTypeEmailCode
+			}
+		}
+	}
+	return guard
+}
+
+// SubmitCode submits a Steam Guard code for the session.
+func (s *LoginSession) SubmitCode(ctx context.Context, code string) error {
+	guard := s.RequiredCodeType()
+	if guard == 0 {
+		return errors.New("steam: this login asks for no Steam Guard code")
+	}
+	code = strings.TrimSpace(code)
+	if code == "" {
+		if guard == guardTypeEmailCode {
+			return ErrEmailAuthRequired
+		}
+		return ErrTwoFactorRequired
+	}
+
+	input := map[string]any{
+		"client_id": s.clientID,
+		"steamid":   s.steamID,
+		"code":      code,
+		"code_type": guard,
+	}
+	return s.client.authServiceRequest(ctx, "UpdateAuthSessionWithSteamGuardCode", input, nil, nil)
+}
+
+// Poll waits until Steam issues the session tokens and returns the login
+// result, storing the tokens in the client account.
+func (s *LoginSession) Poll(ctx context.Context) (*LoginResult, error) {
+	accessToken, refreshToken, err := s.pollTokens(ctx)
 	if err != nil {
 		return nil, err
 	}
 
+	steamID := string(s.steamID)
+	c := s.client
 	c.mu.Lock()
 	c.account.SteamID = steamID
 	c.account.AccessToken = accessToken
@@ -328,72 +459,21 @@ func (c *Client) Login(ctx context.Context, username, password string, codeFn fu
 	if accessToken == "" {
 		return nil, errors.New("steam: login response is missing the access token")
 	}
-
-	return &LoginResult{
-		SteamID:      steamID,
-		AccessToken:  accessToken,
-		RefreshToken: refreshToken,
-	}, nil
+	return &LoginResult{SteamID: steamID, AccessToken: accessToken, RefreshToken: refreshToken}, nil
 }
 
-// confirmLogin submits the Steam Guard code the allowed confirmations
-// require and leaves other confirmations for polling.
-func (c *Client) confirmLogin(ctx context.Context, begin *beginAuthResponse, codeFn func() (string, error)) error {
-	guard := 0
-	for _, confirmation := range begin.AllowedConfirmations {
-		switch confirmation.ConfirmationType {
-		case guardTypeDeviceCode:
-			guard = guardTypeDeviceCode
-		case guardTypeEmailCode:
-			if guard != guardTypeDeviceCode {
-				guard = guardTypeEmailCode
-			}
-		}
-	}
-	if guard != guardTypeDeviceCode && guard != guardTypeEmailCode {
-		// A device or email confirmation is approved on the user's device;
-		// polling observes it. No guard also needs nothing.
-		return nil
-	}
-
-	code, err := codeFn()
-	if err != nil {
-		return fmt.Errorf("steam: generating Steam Guard code: %w", err)
-	}
-	code = strings.TrimSpace(code)
-	if code == "" {
-		if guard == guardTypeEmailCode {
-			return ErrEmailAuthRequired
-		}
-		return ErrTwoFactorRequired
-	}
-
-	input := map[string]any{
-		"client_id": begin.ClientID,
-		"steamid":   begin.SteamID,
-		"code":      code,
-		"code_type": guard,
-	}
-	return c.authServiceRequest(ctx, "UpdateAuthSessionWithSteamGuardCode", input, nil, nil)
-}
-
-// pollLogin waits until Steam issues the session tokens.
-func (c *Client) pollLogin(ctx context.Context, begin *beginAuthResponse) (accessToken, refreshToken string, err error) {
-	interval := time.Duration(begin.Interval * float64(time.Second))
-	if interval <= 0 {
-		interval = 5 * time.Second
-	}
-
+// pollTokens waits until Steam issues the session tokens.
+func (s *LoginSession) pollTokens(ctx context.Context) (accessToken, refreshToken string, err error) {
 	for {
 		var payload struct {
 			AccessToken  string `json:"access_token"`
 			RefreshToken string `json:"refresh_token"`
 		}
 		input := map[string]any{
-			"client_id":  begin.ClientID,
-			"request_id": begin.RequestID,
+			"client_id":  s.clientID,
+			"request_id": s.requestID,
 		}
-		if err := c.authServiceRequest(ctx, "PollAuthSessionStatus", input, &payload, nil); err != nil {
+		if err := s.client.authServiceRequest(ctx, "PollAuthSessionStatus", input, &payload, nil); err != nil {
 			return "", "", err
 		}
 		if payload.AccessToken != "" || payload.RefreshToken != "" {
@@ -403,9 +483,29 @@ func (c *Client) pollLogin(ctx context.Context, begin *beginAuthResponse) (acces
 		select {
 		case <-ctx.Done():
 			return "", "", fmt.Errorf("steam: waiting for Steam login: %w", ctx.Err())
-		case <-time.After(interval):
+		case <-time.After(s.interval):
 		}
 	}
+}
+
+// Login performs the credential login through IAuthenticationService.
+// codeFn returns the current Steam Guard code and is called only when a
+// confirmation needs one.
+func (c *Client) Login(ctx context.Context, username, password string, codeFn func() (string, error)) (*LoginResult, error) {
+	session, err := c.BeginLogin(ctx, username, password)
+	if err != nil {
+		return nil, err
+	}
+	if session.RequiredCodeType() != 0 {
+		code, err := codeFn()
+		if err != nil {
+			return nil, fmt.Errorf("steam: generating Steam Guard code: %w", err)
+		}
+		if err := session.SubmitCode(ctx, code); err != nil {
+			return nil, err
+		}
+	}
+	return session.Poll(ctx)
 }
 
 // renewAccessToken exchanges the refresh token for a new access token.
@@ -624,81 +724,69 @@ func encryptPassword(password, modulusHex, exponentHex string) (string, error) {
 	return base64.StdEncoding.EncodeToString(encrypted), nil
 }
 
-// RefreshSession validates the mobile session, renewing an expired access
-// token from the refresh token first when available.
+// RefreshSession ensures the access token is usable, renewing it from the
+// refresh token when it is missing or expired. Since Steam's current web
+// sessions accept the access token itself in the steamLoginSecure cookie,
+// no session exchange request is needed.
 func (c *Client) RefreshSession(ctx context.Context) error {
-	c.mu.Lock()
-	accessToken := c.account.AccessToken
-	refreshToken := c.account.RefreshToken
-	c.mu.Unlock()
-
-	if accessToken == "" {
-		if refreshToken == "" {
-			return ErrNotLoggedIn
+	account := c.Account()
+	if account.AccessToken != "" {
+		if expiry, ok := accessTokenExpiry(account.AccessToken); ok &&
+			c.now().Add(time.Minute).Before(expiry) {
+			return nil
 		}
-		if err := c.renewAccessToken(ctx); err != nil {
-			return err
-		}
-		accessToken = c.Account().AccessToken
 	}
-
-	err := c.fetchWGToken(ctx, accessToken)
-	if err == nil || refreshToken == "" {
-		return err
-	}
-
-	// The access token may have expired; the refresh token outlives it.
-	if renewErr := c.renewAccessToken(ctx); renewErr != nil {
-		return err
-	}
-	return c.fetchWGToken(ctx, c.Account().AccessToken)
-}
-
-// fetchWGToken exchanges an access token for the web session tokens.
-func (c *Client) fetchWGToken(ctx context.Context, accessToken string) error {
-	if accessToken == "" {
+	if account.RefreshToken == "" {
 		return ErrNotLoggedIn
 	}
+	return c.renewAccessToken(ctx)
+}
 
-	form := url.Values{}
-	form.Set("access_token", accessToken)
+// RenewSession exchanges the refresh token for a fresh access token even
+// when the stored one has not expired yet, as when Steam stopped accepting
+// it before its expiry.
+func (c *Client) RenewSession(ctx context.Context) error {
+	if c.Account().RefreshToken == "" {
+		return ErrNotLoggedIn
+	}
+	return c.renewAccessToken(ctx)
+}
 
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost,
-		c.apiURL+"/IMobileAuthService/GetWGToken/v0001", strings.NewReader(form.Encode()))
+// accessTokenExpiry returns the expiry of a JWT access token; ok is false
+// for tokens that are not JWTs.
+func accessTokenExpiry(token string) (expiry time.Time, ok bool) {
+	parts := strings.Split(token, ".")
+	if len(parts) != 3 {
+		return time.Time{}, false
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
 	if err != nil {
-		return fmt.Errorf("steam: building session request: %w", err)
+		return time.Time{}, false
 	}
-	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	var claims struct {
+		Exp int64 `json:"exp"`
+	}
+	if err := json.Unmarshal(payload, &claims); err != nil || claims.Exp == 0 {
+		return time.Time{}, false
+	}
+	return time.Unix(claims.Exp, 0), true
+}
 
-	response, err := c.httpClient.Do(request)
-	if err != nil {
-		return fmt.Errorf("steam: refreshing session: %w", err)
+// randomSessionID returns a random session identifier for the community
+// cookies.
+func randomSessionID() string {
+	buffer := make([]byte, 16)
+	if _, err := rand.Read(buffer); err != nil {
+		return strconv.FormatInt(time.Now().UnixNano(), 16)
 	}
-	defer func() { _ = response.Body.Close() }()
-	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("steam: refreshing session: status %s", response.Status)
-	}
-
-	var payload struct {
-		Response struct {
-			Token       string `json:"token"`
-			TokenSecure string `json:"token_secure"`
-		} `json:"response"`
-	}
-	if err := json.NewDecoder(response.Body).Decode(&payload); err != nil {
-		return fmt.Errorf("steam: decoding session response: %w", err)
-	}
-	if payload.Response.Token == "" || payload.Response.TokenSecure == "" {
-		return errors.New("steam: session response is incomplete")
-	}
-	return nil
+	return hex.EncodeToString(buffer)
 }
 
 // SyncTime measures the server time offset through the QueryTime API. A
 // failed sync keeps the previous offset.
 func (c *Client) SyncTime(ctx context.Context) error {
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost,
-		c.apiURL+"/ITwoFactorService/QueryTime/v0001", nil)
+		c.apiURL+"/ITwoFactorService/QueryTime/v1/", nil)
 	if err != nil {
 		return fmt.Errorf("steam: building time request: %w", err)
 	}
@@ -729,22 +817,26 @@ func (c *Client) SyncTime(ctx context.Context) error {
 	return nil
 }
 
-// confirmationParams builds the shared signed query parameters.
-func (c *Client) confirmationParams() (url.Values, int64, error) {
+// confirmationParams builds the signed query parameters of one
+// confirmation request. The HMAC tag is "conf" for listing and
+// "accept"/"reject" for mutations.
+func (c *Client) confirmationParams(tag string) (url.Values, error) {
 	c.mu.Lock()
 	account := c.account
 	now := c.now
 	c.mu.Unlock()
 
-	if account.SteamID == "" || account.DeviceID == "" {
-		return nil, 0, ErrNotLoggedIn
+	if account.SteamID == "" || account.AccessToken == "" {
+		return nil, ErrNotLoggedIn
 	}
-	serverTime := now().UnixMilli() + account.ServerTimeDiff
-	serverSeconds := serverTime / 1000
+	if account.DeviceID == "" || account.IdentitySecret == "" {
+		return nil, errors.New("steam: confirmation signing secrets are missing")
+	}
 
-	hash, err := TimeHash(account.IdentitySecret, serverSeconds, "conf")
+	serverSeconds := (now().UnixMilli() + account.ServerTimeDiff) / 1000
+	hash, err := TimeHash(account.IdentitySecret, serverSeconds, tag)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 
 	params := url.Values{}
@@ -752,25 +844,39 @@ func (c *Client) confirmationParams() (url.Values, int64, error) {
 	params.Set("a", account.SteamID)
 	params.Set("k", hash)
 	params.Set("t", strconv.FormatInt(serverSeconds, 10))
-	params.Set("m", "android")
-	params.Set("tag", "conf")
-	return params, serverSeconds, nil
+	params.Set("m", "react")
+	params.Set("tag", tag)
+	return params, nil
+}
+
+// confirmationCookies builds the community session cookies. The current
+// mobile client authenticates with the access token itself in the
+// steamLoginSecure cookie.
+func (c *Client) confirmationCookies() string {
+	c.mu.Lock()
+	account := c.account
+	sessionID := c.sessionID
+	c.mu.Unlock()
+
+	login := account.SteamID + "%7C%7C" + url.QueryEscape(account.AccessToken)
+	return "steamLoginSecure=" + login + "; sessionid=" + sessionID + "; " + mobileClientCookies
 }
 
 // ListConfirmations fetches the pending confirmations.
 func (c *Client) ListConfirmations(ctx context.Context) ([]Confirmation, error) {
-	params, _, err := c.confirmationParams()
+	params, err := c.confirmationParams("conf")
 	if err != nil {
 		return nil, err
 	}
 
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet,
-		c.communityURL+"/mobileconf/conf?"+params.Encode(), nil)
+		c.communityURL+"/mobileconf/getlist?"+params.Encode(), nil)
 	if err != nil {
 		return nil, fmt.Errorf("steam: building confirmation list request: %w", err)
 	}
 	request.Header.Set("User-Agent", userAgent)
 	request.Header.Set("X-Requested-With", "com.valvesoftware.android.steam.community")
+	request.Header.Set("Cookie", c.confirmationCookies())
 
 	response, err := c.httpClient.Do(request)
 	if err != nil {
@@ -788,106 +894,69 @@ func (c *Client) ListConfirmations(ctx context.Context) ([]Confirmation, error) 
 	return ParseConfirmations(body)
 }
 
-// ParseConfirmations extracts confirmations from the mobile confirmation
-// HTML.
+// ParseConfirmations decodes the JSON confirmation list.
 func ParseConfirmations(body []byte) ([]Confirmation, error) {
-	document, err := html.Parse(strings.NewReader(string(body)))
+	var payload struct {
+		Success       bool           `json:"success"`
+		NeedAuth      bool           `json:"needauth"`
+		Message       string         `json:"message"`
+		Confirmations []Confirmation `json:"conf"`
+	}
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return nil, fmt.Errorf("steam: decoding confirmation list: %w", err)
+	}
+	if payload.NeedAuth {
+		return nil, ErrNotLoggedIn
+	}
+	if !payload.Success {
+		if payload.Message != "" {
+			return nil, fmt.Errorf("steam: listing confirmations: %s", payload.Message)
+		}
+		return nil, errors.New("steam: listing confirmations failed")
+	}
+	return payload.Confirmations, nil
+}
+
+// ConfirmationDetails fetches the HTML details of one confirmation.
+func (c *Client) ConfirmationDetails(ctx context.Context, confirmation Confirmation) (string, error) {
+	if confirmation.ID == "" {
+		return "", errors.New("steam: empty confirmation ID")
+	}
+	params, err := c.confirmationParams("details")
 	if err != nil {
-		return nil, fmt.Errorf("steam: parsing confirmation list: %w", err)
+		return "", err
 	}
 
-	var confirmations []Confirmation
-	var walk func(node *html.Node)
-	walk = func(node *html.Node) {
-		if node.Type == html.ElementNode {
-			id, key := attribute(node, "data-confid"), attribute(node, "data-key")
-			if id != "" && key != "" {
-				confirmation := Confirmation{ID: id, Key: key}
-				collectDescriptions(node, &confirmation)
-				confirmations = append(confirmations, confirmation)
-				return
-			}
-		}
-		for child := node.FirstChild; child != nil; child = child.NextSibling {
-			walk(child)
-		}
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet,
+		c.communityURL+"/mobileconf/details/"+url.PathEscape(confirmation.ID)+"?"+params.Encode(), nil)
+	if err != nil {
+		return "", fmt.Errorf("steam: building confirmation details request: %w", err)
 	}
-	walk(document)
-	return confirmations, nil
-}
+	request.Header.Set("User-Agent", userAgent)
+	request.Header.Set("X-Requested-With", "com.valvesoftware.android.steam.community")
+	request.Header.Set("Cookie", c.confirmationCookies())
 
-// collectDescriptions fills the icon and description fields of an entry.
-func collectDescriptions(root *html.Node, confirmation *Confirmation) {
-	var descriptions []string
-	var contentText string
+	response, err := c.httpClient.Do(request)
+	if err != nil {
+		return "", fmt.Errorf("steam: loading confirmation details: %w", err)
+	}
+	defer func() { _ = response.Body.Close() }()
 
-	var walk func(node *html.Node)
-	walk = func(node *html.Node) {
-		if node.Type == html.ElementNode {
-			switch node.Data {
-			case "img":
-				if confirmation.IconURL == "" {
-					confirmation.IconURL = attribute(node, "src")
-				}
-			case "div":
-				class := attribute(node, "class")
-				if strings.Contains(class, "mobileconf_list_entry_description") {
-					if text := strings.TrimSpace(textContent(node)); text != "" {
-						descriptions = append(descriptions, text)
-					}
-				}
-				if strings.Contains(class, "mobileconf_list_entry_content") && contentText == "" {
-					contentText = strings.TrimSpace(textContent(node))
-				}
-			}
+	var payload struct {
+		Success bool   `json:"success"`
+		Message string `json:"message"`
+		HTML    string `json:"html"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&payload); err != nil {
+		return "", fmt.Errorf("steam: decoding confirmation details: %w", err)
+	}
+	if !payload.Success {
+		if payload.Message != "" {
+			return "", fmt.Errorf("steam: confirmation details failed: %s", payload.Message)
 		}
-		for child := node.FirstChild; child != nil; child = child.NextSibling {
-			walk(child)
-		}
+		return "", errors.New("steam: confirmation details rejected by Steam")
 	}
-	walk(root)
-
-	// Some layouts omit the description class; fall back to the content
-	// block as the single description.
-	texts := descriptions
-	if len(texts) == 0 && contentText != "" {
-		texts = []string{contentText}
-	}
-	if len(texts) > 0 {
-		confirmation.Title = texts[0]
-	}
-	if len(texts) > 1 {
-		confirmation.Secondary = texts[1]
-	}
-	if len(texts) > 2 {
-		confirmation.Time = texts[2]
-	}
-}
-
-// attribute returns an element attribute value.
-func attribute(node *html.Node, name string) string {
-	for _, attr := range node.Attr {
-		if attr.Key == name {
-			return attr.Val
-		}
-	}
-	return ""
-}
-
-// textContent concatenates the text below a node.
-func textContent(node *html.Node) string {
-	var builder strings.Builder
-	var walk func(n *html.Node)
-	walk = func(n *html.Node) {
-		if n.Type == html.TextNode {
-			builder.WriteString(n.Data)
-		}
-		for child := n.FirstChild; child != nil; child = child.NextSibling {
-			walk(child)
-		}
-	}
-	walk(node)
-	return builder.String()
+	return payload.HTML, nil
 }
 
 // AcceptConfirmation accepts one confirmation (op=allow).
@@ -900,9 +969,14 @@ func (c *Client) DenyConfirmation(ctx context.Context, confirmation Confirmation
 	return c.confirmationOperation(ctx, "cancel", confirmation)
 }
 
-// confirmationOperation performs the ajaxop request.
+// confirmationOperation performs the ajaxop request. Mutations sign with
+// the "accept" and "reject" tags, not "conf".
 func (c *Client) confirmationOperation(ctx context.Context, op string, confirmation Confirmation) error {
-	params, _, err := c.confirmationParams()
+	tag := "accept"
+	if op == "cancel" {
+		tag = "reject"
+	}
+	params, err := c.confirmationParams(tag)
 	if err != nil {
 		return err
 	}
@@ -917,6 +991,7 @@ func (c *Client) confirmationOperation(ctx context.Context, op string, confirmat
 	}
 	request.Header.Set("User-Agent", userAgent)
 	request.Header.Set("X-Requested-With", "com.valvesoftware.android.steam.community")
+	request.Header.Set("Cookie", c.confirmationCookies())
 
 	response, err := c.httpClient.Do(request)
 	if err != nil {
@@ -932,7 +1007,10 @@ func (c *Client) confirmationOperation(ctx context.Context, op string, confirmat
 		return fmt.Errorf("steam: decoding confirmation response: %w", err)
 	}
 	if !payload.Success {
-		return fmt.Errorf("steam: %s confirmation failed: %s", op, payload.Message)
+		if payload.Message != "" {
+			return fmt.Errorf("steam: %s confirmation failed: %s", op, payload.Message)
+		}
+		return fmt.Errorf("steam: %s confirmation rejected by Steam", op)
 	}
 	return nil
 }
