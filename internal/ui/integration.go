@@ -106,7 +106,10 @@ func (a *App) trayMenu() *mygo.Menu {
 	return mygo.NewMenu(items)
 }
 
-// trayAuthenticatorItems lists up to 30 authenticators for the tray menu.
+// trayAuthenticatorItems lists every non-pending authenticator for the tray
+// menu. The native menus scroll a list taller than the screen with their
+// own up/down arrow indicators and the mouse wheel, so the list is never
+// truncated in the app.
 func (a *App) trayAuthenticatorItems() []*mygo.MenuItem {
 	if a.vault == nil || len(a.vault.Authenticators) == 0 {
 		return []*mygo.MenuItem{{Label: i18n.T("tray.noAuthenticators"), Disabled: true}}
@@ -114,9 +117,6 @@ func (a *App) trayAuthenticatorItems() []*mygo.MenuItem {
 
 	ordered := append([]*vault.Authenticator(nil), a.vault.Authenticators...)
 	sort.SliceStable(ordered, func(i, j int) bool { return ordered[i].Order < ordered[j].Order })
-	if len(ordered) > 30 {
-		ordered = ordered[:30]
-	}
 
 	items := make([]*mygo.MenuItem, 0, len(ordered))
 	for _, auth := range ordered {
